@@ -4,7 +4,8 @@
 
 Part of [surface-ultra-misc](../README.md).
 
-**Status (2026-11-29): builds on 7.3.0-3-omarchy; not yet run on the Surface.**
+**Status (2026-11-29): installed on the author's machine. The test passed: the timer woke it from s2idle after 120 s
+(one continuous 114.8 s sleep). No night of ten hours or more has been tried yet.**
 
 ## The problem
 

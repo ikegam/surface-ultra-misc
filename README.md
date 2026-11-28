@@ -25,7 +25,7 @@ Start there; the pieces below assume that setup.
 | [`sapd-lps0/`](sapd-lps0/) | sends the Surface-specific Modern Standby notifications around suspend (experimental) | independent |
 | [`osi-idle/`](osi-idle/) | CPU idle and s2idle in PSCI OS-initiated mode, as Windows runs the SoC (experimental) | independent |
 | [`sleep-debug/`](sleep-debug/) | suspend diagnostics: last PM phase in a UEFI variable, boot-time report, per-suspend log | independent |
-| [`wake-timer/`](wake-timer/) | wakes the machine every two hours in s2idle, so a sleep of ten hours or more does not reset it (untested) | amurgola's `n1x_wake_timer`, DMI match changed |
+| [`wake-timer/`](wake-timer/) | wakes the machine every two hours in s2idle, so a sleep of ten hours or more does not reset it (wake works; long nights not yet tried) | amurgola's `n1x_wake_timer`, DMI match changed |
 | [`keyboard/`](keyboard/) | Caps Lock lag; repeated keys through a key remapper | independent |
 | [`wifi-powersave/`](wifi-powersave/) | Wi-Fi power save on battery only | independent |
 | [`audio-jack/`](audio-jack/) | headphone jack detection | independent (upstream Realtek driver) |

@@ -1,0 +1,34 @@
+#!/bin/bash
+# systemd system-sleep hook for n1x_wake_timer: after a wake by the timer, go back to sleep.
+# The module arms the timer at every suspend (parameter "period"); a sleep that stays in the
+# deepest state for more than about 9.5 h resets the SoC at the next wake.
+# Based on n1x-wake-timer.sleep from https://github.com/amurgola/yoga-9-16n1x11-linux.
+P=/sys/module/n1x_wake_timer/parameters
+S=/run/n1x-wake-timer.fires
+L=/var/log/n1x-sleep.log
+[ -r $P/fires ] || exit 0
+lid() { awk '{print $2; exit}' /proc/acpi/button/lid/*/state 2>/dev/null; }
+note() { echo "wake-timer: $(date '+%F %T') $*" >> $L; }
+case "$1" in
+pre)
+	cat $P/fires > $S
+	;;
+post)
+	[ "$(cat $P/fires)" != "$(cat $S 2>/dev/null)" ] || exit 0
+	if [ -e /run/n1x-wake-timer.stay-awake ]; then
+		note "timer wake #$(cat $P/fires), staying awake (test)"
+		exit 0
+	fi
+	note "timer wake #$(cat $P/fires), back to sleep in 6 s"
+	systemd-run --quiet --on-active=6 --timer-property=AccuracySec=1s "$0" resuspend "$(lid)"
+	;;
+resuspend)
+	# Somebody opened or closed the lid in the meantime: they are using the machine.
+	if [ "$(lid)" != "$2" ]; then
+		note "lid went from $2 to $(lid), staying awake"
+		exit 0
+	fi
+	/usr/bin/systemctl suspend
+	;;
+esac
+exit 0

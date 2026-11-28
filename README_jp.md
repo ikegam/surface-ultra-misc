@@ -25,7 +25,7 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`sapd-lps0/`](sapd-lps0/) | サスペンド前後に Surface 固有の Modern Standby 通知を送る(試験中) | 独立 |
 | [`osi-idle/`](osi-idle/) | Windows と同じ PSCI OS-initiated モードで CPU アイドルと s2idle を動かす(試験中) | 独立 |
 | [`sleep-debug/`](sleep-debug/) | サスペンドの診断:最後の PM 段階を UEFI 変数に残す、起動時のレポート、サスペンドごとのログ | 独立 |
-| [`wake-timer/`](wake-timer/) | s2idle 中に 2 時間ごとに起こし、10 時間以上のスリープでリセットされないようにする(未検証) | amurgola さんの `n1x_wake_timer`、DMI 判定だけ変更 |
+| [`wake-timer/`](wake-timer/) | s2idle 中に 2 時間ごとに起こし、10 時間以上のスリープでリセットされないようにする(起床は確認済み、長い夜は未確認) | amurgola さんの `n1x_wake_timer`、DMI 判定だけ変更 |
 | [`keyboard/`](keyboard/) | Caps Lock の遅れ、キー再マップでの連打 | 独立 |
 | [`wifi-powersave/`](wifi-powersave/) | バッテリー時だけ Wi-Fi の省電力 | 独立 |
 | [`audio-jack/`](audio-jack/) | ヘッドホンジャックの検出 | 独立(上流の Realtek ドライバ) |

@@ -22,8 +22,8 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`backlight/`](backlight/) | 自動輝度 | **teo さんの `n1x-edp-backlight` へのパッチ**(スクリプト本体はここには入れていない) |
 | [`power-button/`](power-button/) | 電源ボタンのドライバ | 独立したドライバ。phantom の「音量下げ」(浮いた `MSHW0040` のピン)の原因は teo さんが見つけたもの |
 | [`suspend/`](suspend/) | ふたを閉じたときの誤復帰の防止、復帰直後にキーが効かない問題 | ふた閉じのフックは **teo さんが discussion で示した方式**を独自に実装し、タッチパッドと電源ボタンを足したもの。NVIDIA の部分は独立 |
-| [`sapd-lps0/`](sapd-lps0/) | サスペンド前後に Surface 固有の Modern Standby 通知を送る(試験中) | 独立 |
-| [`osi-idle/`](osi-idle/) | Windows と同じ PSCI OS-initiated モードで CPU アイドルと s2idle を動かす(試験中) | 独立 |
+| [`sapd-lps0/`](sapd-lps0/) | サスペンド前後に Surface 固有の Modern Standby 通知を送る(試験中。長いスリープのリセットは止まらなかった。`wake-timer/` 参照) | 独立 |
+| [`osi-idle/`](osi-idle/) | Windows と同じ PSCI OS-initiated モードで CPU アイドルと s2idle を動かす(試験中。長いスリープのリセットは止まらなかった。`wake-timer/` 参照) | 独立 |
 | [`sleep-debug/`](sleep-debug/) | サスペンドの診断:最後の PM 段階を UEFI 変数に残す、起動時のレポート、サスペンドごとのログ | 独立 |
 | [`wake-timer/`](wake-timer/) | s2idle 中に 2 時間ごとに起こし、10 時間以上のスリープでリセットされないようにする(19.3 時間のスリープを 1 回越えた) | amurgola さんの `n1x_wake_timer`、DMI 判定だけ変更 |
 | [`keyboard/`](keyboard/) | Caps Lock の遅れ、キー再マップでの連打 | 独立 |

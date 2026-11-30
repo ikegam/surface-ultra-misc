@@ -4,6 +4,11 @@
 
 Part of [surface-ultra-misc](../README.md).
 
+**Update 2026-11-30: the resets are a long-sleep limit, not a random failure.** Every suspend that did not come back
+had lasted 10.3 h or more, and every one that came back 9.0 h or less; this module made no difference either way.
+The "1 in 7-10" rate below was the share of long sleeps. See [`wake-timer/`](../wake-timer/) for the data and the
+workaround. The text below is kept as a record of what was tried.
+
 **Currently off on the author's machine (2026-11-20).** It did not stop the resets. Since it went in, long
 lid-close sleeps started on battery no longer wake: the machine stays asleep (~0.4 W) and only a long press gets it back.
 Sleeps started on AC are unaffected. It is now loaded with `enable=0` (`/etc/modprobe.d/n1x-sapd-lps0.conf`:

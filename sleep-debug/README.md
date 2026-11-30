@@ -4,6 +4,9 @@
 
 Part of [surface-ultra-misc](../README.md).
 
+**Update 2026-11-30:** the resets turned out to depend on the length of the sleep (10.3 h or more), and the SoC
+resets at the wake, not at suspend entry. See [`wake-timer/`](../wake-timer/) for the data and the workaround.
+
 For the s2idle resets (see `sapd-lps0`): the journal ends at `Performing sleep operation` and pstore stays empty,
 because everything after that is in RAM and lost with the power. Not needed to run the machine.
 

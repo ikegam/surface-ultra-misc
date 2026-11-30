@@ -22,8 +22,8 @@ Start there; the pieces below assume that setup.
 | [`backlight/`](backlight/) | automatic brightness | **a patch to their `n1x-edp-backlight`** (the script is not copied here) |
 | [`power-button/`](power-button/) | power button driver | independent driver; the cause of the phantom "Volume Down" (floating `MSHW0040` pins) was found by them |
 | [`suspend/`](suspend/) | no wakeups with the lid closed; keys dead right after resume | the lid hook is **their approach** (described in the discussion), implemented independently, with the touchpad and power button added; the NVIDIA part is independent |
-| [`sapd-lps0/`](sapd-lps0/) | sends the Surface-specific Modern Standby notifications around suspend (experimental) | independent |
-| [`osi-idle/`](osi-idle/) | CPU idle and s2idle in PSCI OS-initiated mode, as Windows runs the SoC (experimental) | independent |
+| [`sapd-lps0/`](sapd-lps0/) | sends the Surface-specific Modern Standby notifications around suspend (experimental; did not stop the long-sleep resets, see `wake-timer/`) | independent |
+| [`osi-idle/`](osi-idle/) | CPU idle and s2idle in PSCI OS-initiated mode, as Windows runs the SoC (experimental; did not stop the long-sleep resets, see `wake-timer/`) | independent |
 | [`sleep-debug/`](sleep-debug/) | suspend diagnostics: last PM phase in a UEFI variable, boot-time report, per-suspend log | independent |
 | [`wake-timer/`](wake-timer/) | wakes the machine every two hours in s2idle, so a sleep of ten hours or more does not reset it (one 19.3 h sleep survived so far) | amurgola's `n1x_wake_timer`, DMI match changed |
 | [`keyboard/`](keyboard/) | Caps Lock lag; repeated keys through a key remapper | independent |

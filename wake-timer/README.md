@@ -5,7 +5,8 @@
 Part of [surface-ultra-misc](../README.md).
 
 **Status (2026-11-29): installed on the author's machine. The test passed: the timer woke it from s2idle after 120 s
-(one continuous 114.8 s sleep). No night of ten hours or more has been tried yet.**
+(one continuous 114.8 s sleep). First long sleep, 2026-11-29 15:55 to 11-30 11:11 (19.3 h, battery, lid closed): 9 timer wakes two hours apart,
+each back to sleep by itself, normal wake at the end, battery 76% at the first timer wake and 64% at the end.**
 
 ## The problem
 

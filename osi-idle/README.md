@@ -4,6 +4,11 @@
 
 Part of [surface-ultra-misc](../README.md).
 
+**Update 2026-11-30: the resets are a long-sleep limit, not a random failure.** Every suspend that did not come back
+had lasted 10.3 h or more, and every one that came back 9.0 h or less; this module made no difference either way,
+and the failure counts below only reflect how long those sleeps were. See [`wake-timer/`](../wake-timer/) for the
+data and the workaround. The text below is kept as a record of what was tried.
+
 **Experimental. Switched off on the author's machine since 2026-11-24, and `install.sh` now leaves it off unless
 `--enable` is given.** It did not stop the resets: from 2026-11-19 to 11-23, with this module on, 5 suspends died
 against about 6 good battery lid-closed sleeps, worse than the earlier rate of about 1 in 7-10. In the same days the

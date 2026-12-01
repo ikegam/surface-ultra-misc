@@ -31,9 +31,11 @@ nvme.quirks=1e0f:0033:simple_suspend
 
 ## Fix: a kernel patch
 
-[`1119-nvme-pci-shut-the-drive-down-for-suspend-to-idle-on-the-Surface-Laptop-Ultra.patch`](1119-nvme-pci-shut-the-drive-down-for-suspend-to-idle-on-the-Surface-Laptop-Ultra.patch)
-sets the same quirk by DMI, for this machine only and whatever drive is fitted. It applies to Linux 7.3.6 and is
-proposed for the Omarchy kernel. Compile-tested; the quirk itself was tested through the parameter above.
+[`1119-nvme-pci-shut-the-drive-down-for-suspend-to-idle-on-the-Surface-Laptop-Ultra-and-ProArt-P16.patch`](1119-nvme-pci-shut-the-drive-down-for-suspend-to-idle-on-the-Surface-Laptop-Ultra-and-ProArt-P16.patch)
+sets the same quirk by DMI, whatever drive is fitted, for this machine and the ASUS ProArt P16, whose owner found the
+same problem independently on the same day. It applies to Linux 7.3.6 and is proposed for the Omarchy kernel
+([omarchy-pkgs #4271](https://github.com/omacom/omarchy-pkgs/pull/4271)). Compile-tested; the quirk itself was
+tested through the parameter above.
 
 ## How it was found
 

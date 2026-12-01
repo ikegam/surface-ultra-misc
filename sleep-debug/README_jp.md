@@ -54,3 +54,20 @@ sudo ./uninstall.sh    # UEFI 変数も消す
 `pm-test-loop.sh [freezer|devices|platform] [回数]`(root)は、サスペンドの処理をその `pm_test` の段階まで進めてすぐ戻す
 のを繰り返します(既定 30 回)。各回の前に `/var/log/n1x-pmtest.log` に書いて fsync するので、電源が落ちたら最後の行で
 どの回で落ちたか分かります。作業は先に保存してください。
+
+
+## 熱いスリープ: CPU の 1 つが 0.5 秒ごとに s2idle から出る
+
+長いスリープのリセットとは別の問題です。サスペンドには入り、正常に起きますが、休めていません。スリープのあいだ
+ずっと、カーネルのログに `Timekeeping suspended for 0.50x seconds` が 1 秒に 2 回出ます。本体は温かくなり、消費は
+8〜16 W です(正常なスリープは約 0.7 W)。
+
+- 7.3-3 では、ときどき起きました(2026-11-25 は AC、11-26 は電池)。7.3.6-20 では、2 回のサスペンドの 2 回とも
+  起きました(2026-12-01)。
+- 回数に見合って増えるデバイスの割り込みも、ウェイクアップソースもありません。`pm_system_wakeup()`、
+  `s2idle_wake()`、`pm_system_irq_wakeup()` も呼ばれていません。CPU の 1 つ(毎回違う CPU)が s2idle のアイドル
+  状態から出て、また入り直しているだけです。何が割り込んでいるのかは、まだわかっていません。
+- ジャーナルは回数を少なく数えます(kmsg があふれるため)。CPU ごとの `cpuidle/state*/s2idle/usage` は正確です。
+  `n1x-sleep-log` は、これを `s2idle-entries:` の行に出します。
+- 1 つの CPU で 20 回を超えたスリープについては、`n1x-sleep-log` がその CPU の割り込み、タイマー、IPI の記録を
+  `/var/log/n1x-sleep-wake-trace.txt` に保存します(ftrace のインスタンス `n1xsleep`)。

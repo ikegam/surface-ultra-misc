@@ -55,6 +55,15 @@ trace_off() {
 } 2>/dev/null
 unbind() { d=$1; shift; for x; do [ -e /sys/bus/platform/drivers/$d/$x ] && echo $x > /sys/bus/platform/drivers/$d/unbind; done; }   # unbind <driver> <device>...
 rebind() { d=$1; shift; for x; do [ -e /sys/bus/platform/drivers/$d/$x ] || echo $x > /sys/bus/platform/drivers/$d/bind; done; }
+# SPM SYSRAM pages (firmware sleep telemetry) before and after a sleep; print the words that changed
+sram() { python3 -I -c 'import mmap,os,sys
+f=os.open("/dev/mem",os.O_RDONLY|os.O_SYNC)
+open(sys.argv[1],"wb").write(b"".join(mmap.mmap(f,4096,mmap.MAP_SHARED,mmap.PROT_READ,offset=o)[:] for o in (0x12F000,0x130000)))' "$1"; }
+sramdiff() { python3 -I -c 'import struct
+a=open("/run/n1x-sram-pre","rb").read(); b=open("/run/n1x-sram-post","rb").read()
+for i in range(0,len(a),4):
+    x,y=struct.unpack_from("<I",a,i)[0],struct.unpack_from("<I",b,i)[0]
+    if x!=y: print("sram 0x%06x: %08x -> %08x (%+d)" % (0x12F000+i,x,y,y-x))'; }
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 
 # one 20 s suspend; prints the s2idle entries of the busiest CPU
@@ -98,6 +107,7 @@ for t in $tests; do
 	amp)      run amp "$AMP pre" "$AMP post; sleep 15" ;;
 	modules)  run modules "rmmod n1x_sapd_lps0 n1x_sleep_trace" "modprobe n1x_sapd_lps0; modprobe n1x_sleep_trace" ;;
 	buttons)  run buttons "rmmod soc_button_array" "modprobe soc_button_array" ;;
+	sram)     run sram "sram /run/n1x-sram-pre" "sram /run/n1x-sram-post; sramdiff" ;;
 	trace)    run trace trace_on trace_off ;;
 	sam)      run sam "echo serial0-0 > /sys/bus/serial/drivers/surface_serial_hub/unbind" "echo serial0-0 > /sys/bus/serial/drivers/surface_serial_hub/bind" ;;
 	notimer)  echo ">>> this test has no wake timer: press a key about 20 s after the screen goes dark <<<"

@@ -5,7 +5,9 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 here=$(cd "$(dirname "$0")" && pwd)
-PKG=n1x-rt721-sdca VER=7.4-rc1 SRC=/usr/src/$PKG-$VER
+# The version has no hyphen: Omarchy's DKMS pacman hook splits /usr/src/<name>-<version> at the last hyphen.
+PKG=n1x-rt721-sdca VER=7.4rc1 SRC=/usr/src/$PKG-$VER
+for old in 7.4-rc1; do dkms status "$PKG/$old" | grep -q . && dkms remove "$PKG/$old" --all; rm -rf "/usr/src/$PKG-$old"; done
 dkms status "$PKG/$VER" | grep -q . && dkms remove "$PKG/$VER" --all
 rm -rf "$SRC"; install -d "$SRC"
 install -m644 "$here"/{Makefile,Kbuild,dkms.conf,*.c,*.h} "$SRC/"

@@ -6,6 +6,7 @@
 #   sudo ./hot-sleep-bisect.sh [test ...]      # default: all tests, about 4 minutes
 # Result: /var/log/n1x-hot-sleep-bisect.log
 set -u
+export LC_ALL=C
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 P=/sys/module/n1x_wake_timer/parameters
 [ -r $P/fires ] || { echo "n1x_wake_timer is not loaded"; exit 1; }

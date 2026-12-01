@@ -26,6 +26,7 @@ Start there; the pieces below assume that setup.
 | [`osi-idle/`](osi-idle/) | CPU idle and s2idle in PSCI OS-initiated mode, as Windows runs the SoC (experimental; did not stop the long-sleep resets, see `wake-timer/`) | independent |
 | [`sleep-debug/`](sleep-debug/) | suspend diagnostics: last PM phase in a UEFI variable, boot-time report, per-suspend log | independent |
 | [`wake-timer/`](wake-timer/) | wakes the machine every two hours in s2idle, so a sleep of ten hours or more does not reset it (one 19.3 h sleep survived so far) | amurgola's `n1x_wake_timer`, DMI match changed |
+| [`nvme-s2idle/`](nvme-s2idle/) | shuts the SSD down for suspend; without it every sleep on Linux 7.3.6+ draws about 13 W | independent (kernel parameter, and a patch proposed for the Omarchy kernel) |
 | [`keyboard/`](keyboard/) | Caps Lock lag; repeated keys through a key remapper | independent |
 | [`wifi-powersave/`](wifi-powersave/) | Wi-Fi power save on battery only | independent |
 | [`audio-jack/`](audio-jack/) | headphone jack detection | independent (upstream Realtek driver) |

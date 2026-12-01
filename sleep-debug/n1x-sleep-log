@@ -119,11 +119,12 @@ post)
 			  if (t > 0) printf "%d %s%s [%s ]\n", t, $1, name(), c }' /run/n1x-sleep-irq-pre /run/n1x-sleep-irq-post 2>/dev/null |
 			sort -rn | head -25 | tr -s ' ' | cut -c1-300 | sed 's/^/irq-all: /'
 	} >> "$log" 2>&1
-	# Keep the trace only for a sleep that cycled: the newest events per CPU, which hold
-	# the last cycles before the real wake.
+	# Keep the trace only for a sleep that cycled: every call of the wake functions with its
+	# stack and the few events before it. (The newest lines alone are useless: a timer storm
+	# on CPU0 right after resume fills them.)
 	n=$(join /run/n1x-sleep-s2-pre /run/n1x-sleep-s2-post 2>/dev/null | awk '{d = $3 - $2; if (d > m) m = d} END {print m + 0}')
 	if [ "$n" -gt 20 ] && [ -d $TR ]; then
-		{ echo "# sleep ending $(now), max s2idle entries on one CPU: $n"; tail -n 20000 $TR/trace; } > "$wtrace" 2>/dev/null
+		{ echo "# sleep ending $(now), max s2idle entries on one CPU: $n"; grep -B6 -A16 -E ': (pm_system_wakeup|s2idle_wake|pm_system_irq_wakeup) <-' $TR/trace | head -n 40000; } > "$wtrace" 2>/dev/null
 		echo "wake-trace: $n cycles, saved to $wtrace" >> "$log"
 	fi
 	[ -d $TR ] && { echo nop > $TR/current_tracer; echo > $TR/trace; } 2>/dev/null

@@ -97,6 +97,8 @@ for t in $tests; do
 	modules)  run modules "rmmod n1x_sapd_lps0 n1x_sleep_trace" "modprobe n1x_sapd_lps0; modprobe n1x_sleep_trace" ;;
 	buttons)  run buttons "rmmod soc_button_array" "modprobe soc_button_array" ;;
 	trace)    run trace trace_on trace_off ;;
+	sensors)  run sensors "rmmod n1x_spi_hid" "modprobe n1x-spi-hid" ;;
+	backlight) run backlight "systemctl stop n1x-edp-backlight" "systemctl start n1x-edp-backlight" ;;
 	wifi-link) run wifi-link "link 0009:01:00.0 1" "link 0009:01:00.0 0" ;;
 	sd-link)  run sd-link "link 0006:01:00.0 1" "link 0006:01:00.0 0" ;;
 	wifi)     run wifi "modprobe -r mt7925e" "modprobe mt7925e" ;;

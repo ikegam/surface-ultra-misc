@@ -19,7 +19,7 @@ Start there; the pieces below assume that setup.
 | [`als/`](als/) | ambient light sensor driver | independent |
 | [`thermal/`](thermal/) | SoC power / skin temperature control (CPU and GPU limits, two profiles), Tj safety net | independent; complements their fan daemon, and reads the SSAM temperature sensors registered by `ssam-helper` |
 | [`ssam-helper/`](ssam-helper/) | stock SSAM + helper modules | **their approach** (described in the discussion), implemented independently |
-| [`backlight/`](backlight/) | automatic brightness | **a patch to their `n1x-edp-backlight`** (the script is not copied here) |
+| [`backlight/`](backlight/) | automatic brightness | independent service for the NVIDIA driver's backlight (Omarchy 4.6.0rc2 and later); for older setups, **a patch to their `n1x-edp-backlight`** (the script is not copied here) |
 | [`power-button/`](power-button/) | power button driver | independent driver; the cause of the phantom "Volume Down" (floating `MSHW0040` pins) was found by them |
 | [`suspend/`](suspend/) | no wakeups with the lid closed; keys dead right after resume | the lid hook is **their approach** (described in the discussion), implemented independently, with the touchpad and power button added; the NVIDIA part is independent |
 | [`sapd-lps0/`](sapd-lps0/) | sends the Surface-specific Modern Standby notifications around suspend (experimental; did not stop the long-sleep resets, see `wake-timer/`) | independent |

@@ -1,0 +1,12 @@
+[Unit]
+Description=Surface Laptop Ultra automatic brightness (ambient light sensor -> nvidia_0 backlight)
+After=multi-user.target
+
+[Service]
+ExecStart=/usr/local/sbin/n1x-auto-brightness
+StateDirectory=n1x-auto-brightness
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -19,7 +19,7 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`als/`](als/) | 照度センサーのドライバ | 独立 |
 | [`thermal/`](thermal/) | SoC 電力・表面温度の制御(CPU と GPU の制限、2 つのプロファイル)、Tj の安全網 | 独立。teo さんのファン制御デーモンを補うもので、`ssam-helper` が登録する SSAM 温度センサーを読む |
 | [`ssam-helper/`](ssam-helper/) | 標準 SSAM + 補助モジュール | **teo さんが discussion で示した方式**を独自に実装したもの |
-| [`backlight/`](backlight/) | 自動輝度 | **teo さんの `n1x-edp-backlight` へのパッチ**(スクリプト本体はここには入れていない) |
+| [`backlight/`](backlight/) | 自動輝度 | NVIDIA ドライバの明るさ調整を使う独立したサービス(Omarchy 4.6.0rc2 以降)。以前の構成向けには、**teo さんの `n1x-edp-backlight` へのパッチ**(スクリプト本体はここには入れていない) |
 | [`power-button/`](power-button/) | 電源ボタンのドライバ | 独立したドライバ。phantom の「音量下げ」(浮いた `MSHW0040` のピン)の原因は teo さんが見つけたもの |
 | [`suspend/`](suspend/) | ふたを閉じたときの誤復帰の防止、復帰直後にキーが効かない問題 | ふた閉じのフックは **teo さんが discussion で示した方式**を独自に実装し、タッチパッドと電源ボタンを足したもの。NVIDIA の部分は独立 |
 | [`sapd-lps0/`](sapd-lps0/) | サスペンド前後に Surface 固有の Modern Standby 通知を送る(試験中。長いスリープのリセットは止まらなかった。`wake-timer/` 参照) | 独立 |

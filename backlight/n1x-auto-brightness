@@ -1,0 +1,95 @@
+#!/usr/bin/python3 -I
+# Automatic brightness for the Surface Laptop Ultra with the NVIDIA driver's own backlight
+# (/sys/class/backlight/nvidia_0, 0-100 = 20-400 nits; Omarchy's keys and slider write it too).
+# Follows Windows' lux -> nits curve for this machine from the ambient light sensor (IIO "als",
+# the sensor hub behind n1x-spi-hid). A change made by anybody else (brightness keys, slider)
+# is kept as an offset on top of the curve and saved across restarts.
+#   echo 0 > /var/lib/n1x-auto-brightness/auto     # off (1 = on), takes effect within a second
+import glob, os, time
+
+BL = "/sys/class/backlight/nvidia_0"
+STATE_DIR = os.environ.get("STATE_DIRECTORY", "/var/lib/n1x-auto-brightness")
+AUTO, OFFSET = STATE_DIR + "/auto", STATE_DIR + "/offset"
+MIN_NITS, MAX_NITS = 20.0, 400.0          # what the driver maps 0 and 100 to
+LUX_TO_NITS = [(0, 16), (2, 34), (5, 46), (10, 60), (20, 75), (40, 106), (100, 160), (400, 181),
+               (700, 240), (2000, 408), (3000, 510), (4500, 655), (7000, 850), (15000, 1000)]
+TICK_S = 1.0
+ALPHA = 0.3         # EWMA weight of a new lux sample
+DEADBAND = 3        # % difference before following the light
+STEP = 5            # % per tick at most, in 1 % steps
+FLOOR = 2           # never dim below this by itself
+
+def log(*a): print(*a, flush=True)
+
+def lux_to_pct(lux):
+    nits = LUX_TO_NITS[-1][1]
+    for (l0, n0), (l1, n1) in zip(LUX_TO_NITS, LUX_TO_NITS[1:]):
+        if lux <= l1:
+            nits = n0 + (n1 - n0) * max(lux - l0, 0) / (l1 - l0)
+            break
+    return round((min(max(nits, MIN_NITS), MAX_NITS) - MIN_NITS) * 100 / (MAX_NITS - MIN_NITS))
+
+def find_als():
+    for d in glob.glob("/sys/bus/iio/devices/iio:device*"):
+        try:
+            with open(d + "/name") as f:
+                if f.read().strip() == "als": return d
+        except OSError: pass
+    return None
+
+def read_lux(d):
+    with open(d + "/in_illuminance_raw") as f: raw = float(f.read())
+    with open(d + "/in_illuminance_scale") as f: scale = float(f.read())
+    return raw * scale
+
+def read_int(path, default=None):
+    try:
+        with open(path) as f: return int(f.read().strip())
+    except (OSError, ValueError): return default
+
+def write_int(path, val):
+    tmp = path + ".tmp" if not path.startswith("/sys/") else path
+    with open(tmp, "w") as f: f.write(str(val))
+    if tmp != path: os.replace(tmp, path)
+
+def main():
+    os.makedirs(STATE_DIR, exist_ok=True)
+    offset = read_int(OFFSET)       # None on the first run: take the current level as the preference
+    als, lux, last, was_on = None, None, None, None
+    while True:
+        time.sleep(TICK_S)
+        on = read_int(AUTO, 1) != 0
+        if on != was_on:
+            log("automatic brightness", "on" if on else "off"); was_on = on
+        cur = read_int(BL + "/brightness")
+        if not on or cur is None:
+            last = None; continue
+        if not (als and os.path.exists(als)):
+            als, lux = find_als(), None
+            if not als: continue
+        try: sample = read_lux(als)
+        except (OSError, ValueError):
+            als = None; continue
+        lux = sample if lux is None else lux + ALPHA * (sample - lux)
+        curve = lux_to_pct(lux)
+        if offset is None or (last is not None and cur != last):
+            # somebody else set the brightness: keep it as the user's offset from the curve
+            offset = cur - curve
+            try: write_int(OFFSET, offset)
+            except OSError as e: log("could not save the offset:", e)
+            log(f"brightness set to {cur}% at {lux:.0f} lux (curve {curve}%), offset {offset:+d}")
+        want = min(max(curve + offset, FLOOR), 100)
+        if last is not None and abs(want - cur) < DEADBAND:
+            last = cur; continue
+        step = max(-STEP, min(STEP, want - cur))
+        try:
+            for _ in range(abs(step)):
+                cur += 1 if step > 0 else -1
+                write_int(BL + "/brightness", cur)
+                time.sleep(0.04)
+        except OSError as e:
+            log("could not set the brightness:", e); last = None; continue
+        last = cur
+
+if __name__ == "__main__":
+    main()

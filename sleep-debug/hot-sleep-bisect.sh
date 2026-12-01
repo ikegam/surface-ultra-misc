@@ -53,6 +53,8 @@ trace_off() {
 	echo nop > $TR/current_tracer; echo > $TR/trace
 	echo "trace of $c saved to $TOUT"
 } 2>/dev/null
+unbind() { d=$1; shift; for x; do [ -e /sys/bus/platform/drivers/$d/$x ] && echo $x > /sys/bus/platform/drivers/$d/unbind; done; }   # unbind <driver> <device>...
+rebind() { d=$1; shift; for x; do [ -e /sys/bus/platform/drivers/$d/$x ] || echo $x > /sys/bus/platform/drivers/$d/bind; done; }
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 
 # one 20 s suspend; prints the s2idle entries of the busiest CPU
@@ -97,6 +99,9 @@ for t in $tests; do
 	modules)  run modules "rmmod n1x_sapd_lps0 n1x_sleep_trace" "modprobe n1x_sapd_lps0; modprobe n1x_sleep_trace" ;;
 	buttons)  run buttons "rmmod soc_button_array" "modprobe soc_button_array" ;;
 	trace)    run trace trace_on trace_off ;;
+	tb)       run tb "unbind thunderbolt-platform NVDA8100:00 NVDA8100:01 NVDA8100:02" "rebind thunderbolt-platform NVDA8100:00 NVDA8100:01 NVDA8100:02" ;;
+	audio)    run audio "unbind mtk_sdw_mc mtk_sdw_mc; unbind mtk-soundwire NVDA9100:00" "rebind mtk-soundwire NVDA9100:00; sleep 3; rebind mtk_sdw_mc mtk_sdw_mc; sleep 6" ;;
+	hda)      run hda "unbind snd_hda_acpi NVDA2014:00" "rebind snd_hda_acpi NVDA2014:00" ;;
 	nvme-off) run nvme-off "echo 0 > /sys/bus/pci/devices/0002:01:00.0/link/l1_aspm" "echo 1 > /sys/bus/pci/devices/0002:01:00.0/link/l1_aspm" ;;  # no ASPM: nvme_suspend() shuts the controller down
 	sensors)  run sensors "rmmod n1x_spi_hid" "modprobe n1x-spi-hid" ;;
 	backlight) run backlight "systemctl stop n1x-edp-backlight" "systemctl start n1x-edp-backlight" ;;

@@ -31,9 +31,11 @@ nvme.quirks=1e0f:0033:simple_suspend
 
 ## 修正: カーネルのパッチ
 
-[`1119-nvme-pci-shut-the-drive-down-for-suspend-to-idle-on-the-Surface-Laptop-Ultra.patch`](1119-nvme-pci-shut-the-drive-down-for-suspend-to-idle-on-the-Surface-Laptop-Ultra.patch)
-は、同じ指定を DMI の機種名で入れます。この機種だけが対象で、どの SSD でも効きます。Linux 7.3.6 に当たり、Omarchy の
-カーネルに提案しています。ビルドが通ることまで確認済みです。効果そのものは、上の起動時の指定で確かめました。
+[`1119-nvme-pci-shut-the-drive-down-for-suspend-to-idle-on-the-Surface-Laptop-Ultra-and-ProArt-P16.patch`](1119-nvme-pci-shut-the-drive-down-for-suspend-to-idle-on-the-Surface-Laptop-Ultra-and-ProArt-P16.patch)
+は、同じ指定を DMI の機種名で入れます。どの SSD でも効きます。対象は、この機種と ASUS ProArt P16 です。P16 では、
+持ち主が同じ日に同じ問題を独立に見つけています。Linux 7.3.6 に当たり、Omarchy のカーネルに提案しています
+([omarchy-pkgs #4271](https://github.com/omacom/omarchy-pkgs/pull/4271))。ビルドが通ることまで確認済みです。
+効果そのものは、上の起動時の指定で確かめました。
 
 ## 突き止め方
 

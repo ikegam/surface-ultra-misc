@@ -21,6 +21,13 @@ touch $flag
 echo 0 > $P/period
 
 s2snap() { for c in /sys/devices/system/cpu/cpu[0-9]*; do echo "${c##*/} $(cat "$c"/cpuidle/state*/s2idle/usage 2>/dev/null | awk '{s += $1} END {print s + 0}')"; done | sort; }
+# firmware counters (SPM SYSRAM, the _LPI counter registers): usage of DRIPS and the package states
+drips() { python3 -I -c 'import mmap,os,struct
+m=mmap.mmap(os.open("/dev/mem",os.O_RDONLY|os.O_SYNC),4096,mmap.MAP_SHARED,mmap.PROT_READ,offset=0x12F000)
+print(" ".join("%d %d" % struct.unpack_from("<QQ",m,o) for o in (0x1A0,0x180,0x190)))' 2>/dev/null; }
+link() {  # link <pci device> <0|1>: ASPM L1 and PCI-PM L1.1/L1.2 on its link
+	for a in l1_aspm l1_1_pcipm l1_2_pcipm; do echo "$2" > /sys/bus/pci/devices/$1/link/$a; done
+}
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 
 # one 20 s suspend; prints the s2idle entries of the busiest CPU
@@ -43,11 +50,14 @@ run() {  # run <name> <setup command> <restore command>
 	say "test $1: setup"
 	eval "$2" >> $LOG 2>&1
 	sleep 2
+	d0=$(drips)
 	n=$(cycle)
+	d1=$(drips)
 	eval "$3" >> $LOG 2>&1
 	sleep 3
 	if [ "$n" = no-suspend ]; then v="did not suspend"; elif [ "$n" -le 4 ]; then v="GOOD"; else v="hot"; fi
-	say "result $1: $n s2idle entries in ${SECS} s -> $v"
+	fw=$(echo "$d0 $d1" | awk '{printf "DRIPS %d entries %.1f s, PGKSL %d, PGKLL %d", $8-$2, ($7-$1)/1e6, $10-$4, $12-$6}')
+	say "result $1: $n s2idle entries in ${SECS} s -> $v   [firmware: $fw]"
 }
 
 tests=${*:-baseline nvme radio modules buttons amp}
@@ -60,6 +70,11 @@ for t in $tests; do
 	amp)      run amp "$AMP pre" "$AMP post; sleep 15" ;;
 	modules)  run modules "rmmod n1x_sapd_lps0 n1x_sleep_trace" "modprobe n1x_sapd_lps0; modprobe n1x_sleep_trace" ;;
 	buttons)  run buttons "rmmod soc_button_array" "modprobe soc_button_array" ;;
+	wifi-link) run wifi-link "link 0009:01:00.0 1" "link 0009:01:00.0 0" ;;
+	sd-link)  run sd-link "link 0006:01:00.0 1" "link 0006:01:00.0 0" ;;
+	wifi)     run wifi "modprobe -r mt7925e" "modprobe mt7925e" ;;
+	sd)       run sd "modprobe -r rtsx_pci_sdmmc rtsx_pci" "modprobe rtsx_pci" ;;
+	camera)   run camera "rmmod surface_ultra_cam; rmmod surface_ccu_boot" "modprobe surface_ccu_boot; modprobe surface_ultra_cam" ;;
 	*)        say "unknown test $t" ;;
 	esac
 done

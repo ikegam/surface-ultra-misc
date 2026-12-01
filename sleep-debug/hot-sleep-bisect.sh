@@ -97,6 +97,7 @@ for t in $tests; do
 	modules)  run modules "rmmod n1x_sapd_lps0 n1x_sleep_trace" "modprobe n1x_sapd_lps0; modprobe n1x_sleep_trace" ;;
 	buttons)  run buttons "rmmod soc_button_array" "modprobe soc_button_array" ;;
 	trace)    run trace trace_on trace_off ;;
+	nvme-off) run nvme-off "echo 0 > /sys/bus/pci/devices/0002:01:00.0/link/l1_aspm" "echo 1 > /sys/bus/pci/devices/0002:01:00.0/link/l1_aspm" ;;  # no ASPM: nvme_suspend() shuts the controller down
 	sensors)  run sensors "rmmod n1x_spi_hid" "modprobe n1x-spi-hid" ;;
 	backlight) run backlight "systemctl stop n1x-edp-backlight" "systemctl start n1x-edp-backlight" ;;
 	wifi-link) run wifi-link "link 0009:01:00.0 1" "link 0009:01:00.0 0" ;;

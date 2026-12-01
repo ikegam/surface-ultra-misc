@@ -9,16 +9,16 @@ set -u
 export LC_ALL=C
 [ "$(id -u)" = 0 ] || { echo "run with sudo"; exit 1; }
 P=/sys/module/n1x_wake_timer/parameters
-[ -r $P/fires ] || { echo "n1x_wake_timer is not loaded"; exit 1; }
+[ -r $P/fires ] || { P=/dev/null; echo ">>> n1x_wake_timer is not loaded: press a key about 25 s after the screen goes dark <<<"; }
 LOG=/var/log/n1x-hot-sleep-bisect.log
 SECS=20
 AMP=/usr/local/sbin/surface-ultra-amp-recover
 NVME=/sys/class/nvme/nvme0/power/pm_qos_latency_tolerance_us
-period=$(cat $P/period)
+period=$(cat $P/period 2>/dev/null)
 flag=/run/n1x-wake-timer.stay-awake
-trap 'echo 0 > $P/seconds; echo "$period" > $P/period; rm -f $flag' EXIT
+trap '[ $P = /dev/null ] || { echo 0 > $P/seconds; echo "$period" > $P/period; }; rm -f $flag' EXIT
 touch $flag
-echo 0 > $P/period
+[ $P = /dev/null ] || echo 0 > $P/period
 
 s2snap() { for c in /sys/devices/system/cpu/cpu[0-9]*; do echo "${c##*/} $(cat "$c"/cpuidle/state*/s2idle/usage 2>/dev/null | awk '{s += $1} END {print s + 0}')"; done | sort; }
 # firmware counters (SPM SYSRAM, the _LPI counter registers): usage of DRIPS and the package states
@@ -74,7 +74,7 @@ cycle() {
 	before=$(cat /sys/power/suspend_stats/success)
 	s2snap > /run/n1x-bisect-pre
 	start=$(date +%s)
-	echo $SECS > $P/seconds
+	[ $P = /dev/null ] || echo $SECS > $P/seconds
 	systemctl suspend
 	while [ "$(cat /sys/power/suspend_stats/success)" = "$before" ]; do
 		sleep 1

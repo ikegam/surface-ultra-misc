@@ -19,7 +19,8 @@ GAIN=/usr/local/lib/surface-ultra-misc/speaker-amp-gain
 HOOK=/usr/lib/systemd/system-sleep/surface-ultra-amp-sleep
 RULES=/etc/udev/rules.d/61-surface-ultra-amp.rules
 OPTS=/etc/modprobe.d/n1x-rt1320-silence.conf
-PKG=n1x-rt1320-sdw VER=7.3-surface1 SRC=/usr/src/$PKG-$VER
+# The version has no hyphen: Omarchy's DKMS pacman hook splits /usr/src/<name>-<version> at the last hyphen.
+PKG=n1x-rt1320-sdw VER=7.3.surface1 SRC=/usr/src/$PKG-$VER
 
 # 1. firmware, from the Realtek driver in your Windows install
 tmp=$(mktemp -d); mnt=
@@ -57,6 +58,7 @@ else
 fi
 
 # 2. driver
+for old in 7.3-surface1; do dkms status "$PKG/$old" | grep -q . && dkms remove "$PKG/$old" --all; rm -rf "/usr/src/$PKG-$old"; done
 dkms status "$PKG/$VER" | grep -q . && dkms remove "$PKG/$VER" --all
 rm -rf "$SRC"; install -d "$SRC"
 install -m644 "$here"/module/{Makefile,Kbuild,dkms.conf,*.c,*.h,*.patch} "$SRC/"

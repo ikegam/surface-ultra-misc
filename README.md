@@ -53,9 +53,14 @@ on the author's machine:
   initramfs hook did not). Remove that parameter from a hand-written GRUB entry to get the graphical disk prompt back.
 - All other modules here built and loaded unchanged.
 
-**Open problem on 7.3.6-20: every suspend so far is a "hot" sleep.** The machine suspends and resumes, but one CPU
-leaves s2idle every 0.5 s for the whole sleep, and the draw is about 13 W where a normal sleep takes under 1 W
-(2 of 2 suspends on 2026-12-01; on 7.3-3 this happened only now and then). See [`sleep-debug/`](sleep-debug/).
+**Hot sleep since Linux 7.3.6, with a workaround.** From the first 7.3.6-based kernel (linux-omarchy 7.3.6-1) every
+suspend is "hot": the SoC enters Standby-DRIPS but is woken every 0.5 s for the whole sleep, about 13 W where a normal
+sleep takes under 1 W. The cause is the SSD: up to 7.3.5 the NVMe driver shut the drive down for suspend-to-idle,
+because `pm_suspend_via_firmware()` was true there by accident, and since 7.3.6 (`4785d5faa935` "PM: suspend: Do not
+call suspend_ops->begin()/end() for s2idle") it keeps the drive alive. Forcing the old behaviour fixes it: boot with
+`nvme.quirks=<vendor>:<device>:simple_suspend` for your SSD (`1e0f:0033` for the KIOXIA EXCERIA PLUS G4 here; see
+`lspci -nn`). Found by booting the prebuilt kernels 7.3-3 to 7.3.6-20 one by one; details and tools in
+[`sleep-debug/`](sleep-debug/). The author's machine runs 7.3-80, the last 7.3.0-based build, for now.
 
 ## Dropped
 

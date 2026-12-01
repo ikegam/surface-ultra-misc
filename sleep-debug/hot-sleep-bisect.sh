@@ -28,6 +28,31 @@ print(" ".join("%d %d" % struct.unpack_from("<QQ",m,o) for o in (0x1A0,0x180,0x1
 link() {  # link <pci device> <0|1>: ASPM L1 and PCI-PM L1.1/L1.2 on its link
 	for a in l1_aspm l1_1_pcipm l1_2_pcipm; do echo "$2" > /sys/bus/pci/devices/$1/link/$a; done
 }
+# function trace of the tick/clock event/timekeeping code around s2idle, for the "trace" test
+TR=/sys/kernel/tracing/instances/n1xbisect
+TOUT=/var/log/n1x-hot-sleep-trace.txt
+trace_on() {
+	mkdir -p $TR || return
+	echo 0 > $TR/tracing_on; echo nop > $TR/current_tracer; echo 8192 > $TR/buffer_size_kb
+	echo 0 > $TR/options/overwrite    # keep the oldest events: the sleep, not what follows it
+	: > $TR/set_ftrace_filter
+	for p in tick_freeze tick_unfreeze timekeeping_suspend timekeeping_resume 'clockevents_*' 'tick_suspend*' \
+		'tick_resume*' 'tick_broadcast*' 'tick_program_event' 'arch_timer_*' 'erratum_*next_event*' cpu_pm_enter cpu_pm_exit \
+		'psci_*suspend*' 'acpi_idle_lpi_enter' 'hrtimer_interrupt' 's2idle_*' 'cpuidle_enter_s2idle' 'sched_clock_suspend' 'kvm_timer_*' 'kvm_arch_timer*'; do
+		echo "$p" >> $TR/set_ftrace_filter 2>/dev/null
+	done
+	echo function > $TR/current_tracer
+	for e in irq/irq_handler_entry timer/hrtimer_expire_entry timer/hrtimer_start power/cpu_idle power/suspend_resume; do echo 1 > $TR/events/$e/enable; done
+	echo > $TR/trace; echo 1 > $TR/tracing_on
+} 2>/dev/null
+trace_off() {
+	echo 0 > $TR/tracing_on
+	c=$(s2snap | join /run/n1x-bisect-pre - | awk '{d = $3 - $2; if (d > m) { m = d; c = $1 }} END {print c}')
+	{ echo "# $(date '+%F %T') cycling CPU $c; filter: $(tr '\n' ' ' < $TR/set_ftrace_filter | cut -c1-600)"
+	  awk '/tick_freeze/ {f = 1} f' $TR/per_cpu/$c/trace | head -n 4000; } > $TOUT
+	echo nop > $TR/current_tracer; echo > $TR/trace
+	echo "trace of $c saved to $TOUT"
+} 2>/dev/null
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 
 # one 20 s suspend; prints the s2idle entries of the busiest CPU
@@ -42,6 +67,7 @@ cycle() {
 		sleep 1
 		[ $(( $(date +%s) - start )) -gt 120 ] && { echo "no-suspend"; return; }
 	done
+	[ -d $TR ] && echo 0 > $TR/tracing_on 2>/dev/null
 	sleep 5
 	s2snap | join /run/n1x-bisect-pre - | awk '{d = $3 - $2; if (d > m) m = d} END {print m + 0}'
 }
@@ -70,6 +96,7 @@ for t in $tests; do
 	amp)      run amp "$AMP pre" "$AMP post; sleep 15" ;;
 	modules)  run modules "rmmod n1x_sapd_lps0 n1x_sleep_trace" "modprobe n1x_sapd_lps0; modprobe n1x_sleep_trace" ;;
 	buttons)  run buttons "rmmod soc_button_array" "modprobe soc_button_array" ;;
+	trace)    run trace trace_on trace_off ;;
 	wifi-link) run wifi-link "link 0009:01:00.0 1" "link 0009:01:00.0 0" ;;
 	sd-link)  run sd-link "link 0006:01:00.0 1" "link 0006:01:00.0 0" ;;
 	wifi)     run wifi "modprobe -r mt7925e" "modprobe mt7925e" ;;

@@ -60,7 +60,8 @@ because `pm_suspend_via_firmware()` was true there by accident, and since 7.3.6 
 call suspend_ops->begin()/end() for s2idle") it keeps the drive alive. Forcing the old behaviour fixes it: boot with
 `nvme.quirks=<vendor>:<device>:simple_suspend` for your SSD (`1e0f:0033` for the KIOXIA EXCERIA PLUS G4 here; see
 `lspci -nn`). Found by booting the prebuilt kernels 7.3-3 to 7.3.6-20 one by one; details and tools in
-[`sleep-debug/`](sleep-debug/). The author's machine runs 7.3-80, the last 7.3.0-based build, for now.
+[`sleep-debug/`](sleep-debug/). The author's machine runs 7.3.6-20 with that parameter: one DRIPS entry for the whole sleep again, with NVIDIA and
+all modules here loaded.
 
 ## Dropped
 

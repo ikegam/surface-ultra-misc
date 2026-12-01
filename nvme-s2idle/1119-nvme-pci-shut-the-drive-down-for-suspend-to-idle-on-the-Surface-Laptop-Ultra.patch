@@ -1,0 +1,49 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Hiroyuki Ikegami <ikegam@mixallow.net>
+Date: Tue, 1 Dec 2026 17:40:00 +0900
+Subject: [PATCH] nvme-pci: shut the drive down for suspend-to-idle on the
+ Surface Laptop Ultra
+
+On the Microsoft Surface Laptop Ultra (NVIDIA N1x) the SoC only stays in
+its deepest suspend-to-idle state (Standby-DRIPS) with the NVMe drive
+shut down. With the drive left in a host-managed power state the SoC's
+power manager wakes it every 0.5 s for the whole sleep (the firmware
+telemetry counts 32 DRIPS entries of 0.503 s in a 20 s suspend, wake
+reason bit 29, no Linux interrupt) and the laptop draws about 13 W
+asleep instead of under 1 W.
+
+Up to 7.3.5 the drive was shut down: pm_suspend_via_firmware() was true
+in suspend-to-idle on PSCI systems, so nvme_suspend() took the full
+shutdown path. Since 7.3.6 ("PM: suspend: Do not call
+suspend_ops->begin()/end() for s2idle") it is false and the drive stays
+alive. The firmware does not ask for D3 either: the drive's ACPI node
+(\_SB.PCI2.RP0.NVME) has StorageD3Enable = 0.
+
+Set NVME_QUIRK_SIMPLE_SUSPEND on this machine whatever drive is fitted
+(the drive is a replaceable M.2 2230).
+
+Assisted-by: Claude Fable 5.2
+---
+ drivers/nvme/host/pci.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+--- a/drivers/nvme/host/pci.c
++++ b/drivers/nvme/host/pci.c
+@@ -3665,6 +3665,17 @@
+ 	}
+ 
+ 	/*
++	 * The Microsoft Surface Laptop Ultra (NVIDIA N1x) only stays in its
++	 * deepest suspend-to-idle state with the drive shut down. With the
++	 * drive left in a host-managed power state, the SoC's power manager
++	 * is woken every 0.5 s and the laptop draws about 13 W asleep instead
++	 * of under 1 W.
++	 */
++	if (dmi_match(DMI_SYS_VENDOR, "Microsoft Corporation") &&
++	    dmi_match(DMI_PRODUCT_NAME, "Microsoft Surface Laptop Ultra"))
++		return NVME_QUIRK_SIMPLE_SUSPEND;
++
++	/*
+ 	 * NVMe SSD drops off the PCIe bus after system idle
+ 	 * for 10 hours on a Lenovo N60z board.
+ 	 */

@@ -26,6 +26,7 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`osi-idle/`](osi-idle/) | Windows と同じ PSCI OS-initiated モードで CPU アイドルと s2idle を動かす(試験中。長いスリープのリセットは止まらなかった。`wake-timer/` 参照) | 独立 |
 | [`sleep-debug/`](sleep-debug/) | サスペンドの診断:最後の PM 段階を UEFI 変数に残す、起動時のレポート、サスペンドごとのログ | 独立 |
 | [`wake-timer/`](wake-timer/) | s2idle 中に 2 時間ごとに起こし、10 時間以上のスリープでリセットされないようにする(19.3 時間のスリープを 1 回越えた) | amurgola さんの `n1x_wake_timer`、DMI 判定だけ変更 |
+| [`nvme-s2idle/`](nvme-s2idle/) | サスペンドで SSD を止める。止めないと、Linux 7.3.6 以降は毎回スリープ中に約 13 W 使う | 独立(起動時の指定と、Omarchy のカーネルに提案中のパッチ) |
 | [`keyboard/`](keyboard/) | Caps Lock の遅れ、キー再マップでの連打 | 独立 |
 | [`wifi-powersave/`](wifi-powersave/) | バッテリー時だけ Wi-Fi の省電力 | 独立 |
 | [`audio-jack/`](audio-jack/) | ヘッドホンジャックの検出 | 独立(上流の Realtek ドライバ) |

@@ -99,6 +99,9 @@ for t in $tests; do
 	modules)  run modules "rmmod n1x_sapd_lps0 n1x_sleep_trace" "modprobe n1x_sapd_lps0; modprobe n1x_sleep_trace" ;;
 	buttons)  run buttons "rmmod soc_button_array" "modprobe soc_button_array" ;;
 	trace)    run trace trace_on trace_off ;;
+	sam)      run sam "echo serial0-0 > /sys/bus/serial/drivers/surface_serial_hub/unbind" "echo serial0-0 > /sys/bus/serial/drivers/surface_serial_hub/bind" ;;
+	notimer)  echo ">>> this test has no wake timer: press a key about 20 s after the screen goes dark <<<"
+	          run notimer "rmmod n1x_wake_timer" "modprobe n1x_wake_timer" ;;
 	tb)       run tb "unbind thunderbolt-platform NVDA8100:00 NVDA8100:01 NVDA8100:02" "rebind thunderbolt-platform NVDA8100:00 NVDA8100:01 NVDA8100:02" ;;
 	audio)    run audio "unbind mtk_sdw_mc mtk_sdw_mc; unbind mtk-soundwire NVDA9100:00" "rebind mtk-soundwire NVDA9100:00; sleep 3; rebind mtk_sdw_mc mtk_sdw_mc; sleep 6" ;;
 	hda)      run hda "unbind snd_hda_acpi NVDA2014:00" "rebind snd_hda_acpi NVDA2014:00" ;;

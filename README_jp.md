@@ -5,7 +5,7 @@
 Microsoft Surface Laptop Ultra(NVIDIA N1X SoC、arm64)を Linux で使うための小物集です。
 カメラは別リポジトリ [surface-ultra-camera](https://github.com/ikegam/surface-ultra-camera) にあります。
 
-非公式のもので、Microsoft・NVIDIA・MediaTek とは関係ありません。Omarchy(linux-omarchy 7.3)で確認しています。
+非公式のもので、Microsoft・NVIDIA・MediaTek とは関係ありません。Omarchy(linux-omarchy 7.3-3 と 7.3.6-20。[カーネルの更新](#カーネルの更新)を参照)で確認しています。
 
 ## クレジット
 
@@ -32,6 +32,32 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`speaker-amp/`](speaker-amp/) | スピーカー: Windows のアンプ DSP ファームとチューニングで鳴らす | 独立。teo さんの音声環境(UCM プロファイル、`n1x-sdw-settle`)と組み合わせて動く |
 | [`speaker-tuning/`](speaker-tuning/) | スピーカー: Windows の Dolby チューニングを PipeWire フィルタに(任意) | 独立 |
 | [`gpu-power/`](gpu-power/) | NVIDIA の電力管理(nvidia-powerd、RATED_TDP)の調査メモと診断ツール | 独立 |
+
+## カーネルの更新
+
+linux-omarchy 7.3-3 と、2026-12-01 からは 7.3.6-20(Omarchy 4.6.0rc2)で確認しています。作者の機体で 7.3.6-20
+に上げるときに必要だったことは次の通りです。
+
+- **teo-casares さんの `n1x-surface-audio`(パッチ入りの `soundwire-mtk`)がビルドを拒否します。** 安全装置が標準
+  ドライバの srcversion を比べていて、標準ドライバが変わったためです(HP OmniBook X 14 の構成が足されただけで、
+  Surface 用の構成は入っていません)。Gist の `surface-ultra-mach.patch` は、新しい標準の `mtk-sdw-mach.c` に
+  そのまま当たります。`drivers/soundwire/mediatek/` の新しい標準ソースにこのパッチを当て、安全装置の値を新しい
+  標準の srcversion(7.3.6-20 では `7592F1C9B40DDD2FAE277A7`)にします。更新の前に済ませてください。Omarchy の
+  フックは、更新の途中で `/usr/src` から DKMS モジュールを作り直します。
+- **DKMS の版の名前にハイフンを入れないでください。** Omarchy の pacman フックは、`/usr/src/<名前>-<版>` を最後の
+  ハイフンで切ります。そのため `n1x-rt1320-sdw/7.3-surface1` と `n1x-rt721-sdca/7.4-rc1` は作り直されません
+  でした。今は `7.3.surface1` と `7.4rc1` にしてあり、`install.sh` が古い名前の登録を消します。
+- **NVIDIA。** Omarchy の `nvidia-open-dkms 620.73.04-2` で、この GPU もシステムサスペンドを通るようになりました
+  ([omarchy-pkgs #3898](https://github.com/omacom/omarchy-pkgs/pull/3898))。自前のパッチは不要です。
+- **起動画面。** Omarchy は Plymouth を独自の起動画面に替えました。新しい起動画面は `plymouth.enable=0` を守ります
+  (Plymouth の initramfs フックは守っていませんでした)。手書きの GRUB の項目にこの指定があると、ディスクの
+  パスワードが文字の画面になります。ロゴの画面に戻すには、この指定を外します。
+- ここにあるほかのモジュールは、変更なしでビルドでき、読み込まれました。
+
+**7.3.6-20 で未解決の問題: 今のところ、サスペンドが毎回「熱いスリープ」になります。** サスペンドにも入り、復帰も
+しますが、スリープのあいだずっと、CPU の 1 つが 0.5 秒ごとに s2idle から出てきます。消費は約 13 W です(正常な
+スリープは 1 W 未満)。2026-12-01 の 2 回とも同じでした。7.3-3 では、ときどき起きるだけでした。
+[`sleep-debug/`](sleep-debug/README_jp.md) を参照してください。
 
 ## 削除したもの
 

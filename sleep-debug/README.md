@@ -55,3 +55,19 @@ on `pm_debug_messages` / `pm_print_times`. `uninstall.sh` undoes it.
 `pm-test-loop.sh [freezer|devices|platform] [count]` (root) runs the suspend path up to that `pm_test` level and
 straight back, 30 times by default, logging each cycle to `/var/log/n1x-pmtest.log` with an fsync first; after a
 power-off the last line names the cycle that died. Save your work first.
+
+
+## Hot sleep: one CPU leaves s2idle every 0.5 s
+
+Separate from the long-sleep resets. The suspend succeeds and the machine wakes normally, but it never rests: the
+kernel log shows `Timekeeping suspended for 0.50x seconds` twice a second for the whole sleep, the case gets warm and
+the draw is 8-16 W where a normal sleep takes about 0.7 W.
+
+- Seen on 7.3-3 now and then (2026-11-25 on AC, 11-26 on battery), and on 7.3.6-20 in 2 of 2 suspends (2026-12-01).
+- No device interrupt and no wakeup source grows by the number of cycles, and none of `pm_system_wakeup()`,
+  `s2idle_wake()`, `pm_system_irq_wakeup()` is called. One CPU (a different one each time) just leaves the s2idle
+  idle state and enters it again. What interrupts it is not known yet.
+- The journal undercounts the cycles (kmsg overruns); the per-CPU `cpuidle/state*/s2idle/usage` counters are exact.
+  `n1x-sleep-log` prints them as `s2idle-entries:`.
+- For a sleep with more than 20 entries on one CPU, `n1x-sleep-log` saves that CPU's IRQ, timer and IPI events to
+  `/var/log/n1x-sleep-wake-trace.txt` (ftrace instance `n1xsleep`).

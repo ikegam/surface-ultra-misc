@@ -5,7 +5,7 @@
 Small pieces for running Linux on the Microsoft Surface Laptop Ultra (NVIDIA N1X SoC, arm64).
 The camera lives in its own repository, [surface-ultra-camera](https://github.com/ikegam/surface-ultra-camera).
 
-Unofficial; not affiliated with Microsoft, NVIDIA or MediaTek. Tested on Omarchy (linux-omarchy 7.3).
+Unofficial; not affiliated with Microsoft, NVIDIA or MediaTek. Tested on Omarchy (linux-omarchy 7.3-3 and 7.3.6-20; see [Kernel updates](#kernel-updates)).
 
 ## Credits
 
@@ -32,6 +32,30 @@ Start there; the pieces below assume that setup.
 | [`speaker-amp/`](speaker-amp/) | speakers: run the amps' DSP firmware and tuning from Windows | independent; works with their audio setup (UCM profile, `n1x-sdw-settle`) |
 | [`speaker-tuning/`](speaker-tuning/) | speakers: Windows Dolby tuning as a PipeWire filter (optional) | independent |
 | [`gpu-power/`](gpu-power/) | notes and probes on NVIDIA power management (nvidia-powerd, RATED_TDP) | independent |
+
+## Kernel updates
+
+Tested on linux-omarchy 7.3-3 and, since 2026-12-01, 7.3.6-20 (Omarchy 4.6.0rc2). What the update to 7.3.6-20 needed
+on the author's machine:
+
+- **teo-casares' `n1x-surface-audio` (patched `soundwire-mtk`) refuses to build.** Its guard compares the stock
+  driver's srcversion, and the stock driver changed (it gained the HP OmniBook X 14 topology; nothing for the
+  Surface). The Gist's `surface-ultra-mach.patch` still applies to the new stock `mtk-sdw-mach.c`. Take the new stock
+  sources of `drivers/soundwire/mediatek/`, apply that patch and set the guard to the new stock srcversion
+  (`7592F1C9B40DDD2FAE277A7` for 7.3.6-20). Do this before the update: Omarchy's hook rebuilds DKMS modules from
+  `/usr/src` during it.
+- **DKMS versions must not contain a hyphen.** Omarchy's pacman hook splits `/usr/src/<name>-<version>` at the last
+  hyphen, so `n1x-rt1320-sdw/7.3-surface1` and `n1x-rt721-sdca/7.4-rc1` were not rebuilt. They are now
+  `7.3.surface1` and `7.4rc1`; `install.sh` removes the old names.
+- **NVIDIA.** Omarchy's `nvidia-open-dkms 620.73.04-2` lets this GPU go through system suspend
+  ([omarchy-pkgs #3898](https://github.com/omacom/omarchy-pkgs/pull/3898)); no local patch is needed any more.
+- **Boot splash.** Omarchy replaced Plymouth with its own splash, which honours `plymouth.enable=0` (Plymouth's
+  initramfs hook did not). Remove that parameter from a hand-written GRUB entry to get the graphical disk prompt back.
+- All other modules here built and loaded unchanged.
+
+**Open problem on 7.3.6-20: every suspend so far is a "hot" sleep.** The machine suspends and resumes, but one CPU
+leaves s2idle every 0.5 s for the whole sleep, and the draw is about 13 W where a normal sleep takes under 1 W
+(2 of 2 suspends on 2026-12-01; on 7.3-3 this happened only now and then). See [`sleep-debug/`](sleep-debug/).
 
 ## Dropped
 

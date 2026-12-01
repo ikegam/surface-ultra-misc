@@ -21,10 +21,10 @@ dvfsrc() { python3 -I -c 'import mmap,os,struct;f=os.open("/dev/mem",os.O_RDONLY
 wsnap() { for w in /sys/class/wakeup/wakeup*; do echo "$(cat "$w/name") $(cat "$w/event_count") $(cat "$w/wakeup_count")"; done 2>/dev/null; }
 # s2idle entries per CPU, summed over the idle states
 s2snap() { for c in /sys/devices/system/cpu/cpu[0-9]*; do echo "${c##*/} $(cat "$c"/cpuidle/state*/s2idle/usage 2>/dev/null | awk '{s += $1} END {print s + 0}')"; done | sort; }
-# Function trace of the s2idle wake path in its own trace instance: who calls
-# pm_system_wakeup()/s2idle_wake() (with stack), plus IRQ and timer expiry events.
-# Read after a sleep that kept cycling (2026-11-25/26: every 0.5 s, 8-16 W, no IRQ or
-# wakeup source counted it).
+# Trace of what wakes a CPU out of s2idle, in its own trace instance: IRQ, timer expiry
+# and IPI events, plus who calls pm_system_wakeup()/s2idle_wake() (with stack).
+# Read after a sleep that kept cycling (2026-11-25/26 and 12-01: one CPU leaves s2idle
+# every 0.5 s, 8-16 W, no IRQ or wakeup source counted it, and no wake function is called).
 TR=/sys/kernel/tracing/instances/n1xsleep
 wtrace=/var/log/n1x-sleep-wake-trace.txt
 trace_start() {
@@ -35,7 +35,7 @@ trace_start() {
 	echo 'pm_system_wakeup s2idle_wake pm_system_irq_wakeup' > $TR/set_ftrace_filter
 	echo function > $TR/current_tracer
 	echo 1 > $TR/options/func_stack_trace
-	for e in irq/irq_handler_entry timer/hrtimer_expire_entry timer/timer_expire_entry ipi/ipi_raise; do
+	for e in irq/irq_handler_entry timer/hrtimer_expire_entry timer/timer_expire_entry ipi/ipi_raise ipi/ipi_send_cpu ipi/ipi_send_cpumask; do
 		echo 1 > $TR/events/$e/enable
 	done
 	echo > $TR/trace
@@ -119,12 +119,15 @@ post)
 			  if (t > 0) printf "%d %s%s [%s ]\n", t, $1, name(), c }' /run/n1x-sleep-irq-pre /run/n1x-sleep-irq-post 2>/dev/null |
 			sort -rn | head -25 | tr -s ' ' | cut -c1-300 | sed 's/^/irq-all: /'
 	} >> "$log" 2>&1
-	# Keep the trace only for a sleep that cycled: every call of the wake functions with its
-	# stack and the few events before it. (The newest lines alone are useless: a timer storm
-	# on CPU0 right after resume fills them.)
-	n=$(join /run/n1x-sleep-s2-pre /run/n1x-sleep-s2-post 2>/dev/null | awk '{d = $3 - $2; if (d > m) m = d} END {print m + 0}')
+	# Keep the trace only for a sleep that cycled: the events of the CPU that cycled, the
+	# IPIs sent meanwhile and every call of the wake functions with its stack. (The newest
+	# lines of the whole trace are useless: a timer storm on CPU0 right after resume fills them.)
+	read -r n cyc <<< "$(join /run/n1x-sleep-s2-pre /run/n1x-sleep-s2-post 2>/dev/null | awk '{d = $3 - $2; if (d > m) { m = d; c = $1 }} END {print m + 0, (c ? c : "cpu0")}')"
 	if [ "$n" -gt 20 ] && [ -d $TR ]; then
-		{ echo "# sleep ending $(now), max s2idle entries on one CPU: $n"; grep -B6 -A16 -E ': (pm_system_wakeup|s2idle_wake|pm_system_irq_wakeup) <-' $TR/trace | head -n 40000; } > "$wtrace" 2>/dev/null
+		{ echo "# sleep ending $(now), $n s2idle entries on $cyc"
+		  echo "# --- events on $cyc"; head -n 30000 $TR/per_cpu/$cyc/trace
+		  echo "# --- IPIs sent"; grep -E 'ipi_send_cpu|ipi_send_cpumask' $TR/trace | head -n 5000
+		  echo "# --- wake calls"; grep -B6 -A16 -E ': (pm_system_wakeup|s2idle_wake|pm_system_irq_wakeup) <-' $TR/trace | head -n 5000; } > "$wtrace" 2>/dev/null
 		echo "wake-trace: $n cycles, saved to $wtrace" >> "$log"
 	fi
 	[ -d $TR ] && { echo nop > $TR/current_tracer; echo > $TR/trace; } 2>/dev/null

@@ -64,6 +64,8 @@ a=open("/run/n1x-sram-pre","rb").read(); b=open("/run/n1x-sram-post","rb").read(
 for i in range(0,len(a),4):
     x,y=struct.unpack_from("<I",a,i)[0],struct.unpack_from("<I",b,i)[0]
     if x!=y: print("sram 0x%06x: %08x -> %08x (%+d)" % (0x12F000+i,x,y,y-x))'; }
+# keyboard, touchpad and power button as wake sources (the devices of ../suspend/surface-ultra-lid-wakeup)
+wakeup() { for d in ${W:-/sys/bus/i2c/devices/i2c-MSHW0794:00 /sys/bus/i2c/devices/i2c-MSHW0734:00 /sys/bus/platform/devices/MSHW0040:00}; do echo "$1" > $d/power/wakeup; done; }
 say() { echo "$(date '+%F %T') $*" | tee -a $LOG; }
 
 # one 20 s suspend; prints the s2idle entries of the busiest CPU
@@ -109,6 +111,10 @@ for t in $tests; do
 	buttons)  run buttons "rmmod soc_button_array" "modprobe soc_button_array" ;;
 	sram)     run sram "sram /run/n1x-sram-pre" "sram /run/n1x-sram-post; sramdiff" ;;
 	trace)    run trace trace_on trace_off ;;
+	nowake)   run nowake "wakeup disabled" "wakeup enabled" ;;   # what the lid hook does for a lid-closed suspend
+	nokbd)    run nokbd "W=/sys/bus/i2c/devices/i2c-MSHW0794:00 wakeup disabled" "W=/sys/bus/i2c/devices/i2c-MSHW0794:00 wakeup enabled" ;;
+	notouch)  run notouch "W=/sys/bus/i2c/devices/i2c-MSHW0734:00 wakeup disabled" "W=/sys/bus/i2c/devices/i2c-MSHW0734:00 wakeup enabled" ;;
+	nobutton) run nobutton "W=/sys/bus/platform/devices/MSHW0040:00 wakeup disabled" "W=/sys/bus/platform/devices/MSHW0040:00 wakeup enabled" ;;
 	sam)      run sam "echo serial0-0 > /sys/bus/serial/drivers/surface_serial_hub/unbind" "echo serial0-0 > /sys/bus/serial/drivers/surface_serial_hub/bind" ;;
 	notimer)  echo ">>> this test has no wake timer: press a key about 20 s after the screen goes dark <<<"
 	          run notimer "rmmod n1x_wake_timer" "modprobe n1x_wake_timer" ;;

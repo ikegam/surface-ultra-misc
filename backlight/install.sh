@@ -10,6 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 systemctl disable --now n1x-edp-backlight.service 2>/dev/null || true
 install -m755 "$here/n1x-auto-brightness" /usr/local/sbin/n1x-auto-brightness
 install -m644 "$here/n1x-auto-brightness.service" /etc/systemd/system/n1x-auto-brightness.service
+install -m755 "$here/n1x-auto-brightness.sleep" /usr/lib/systemd/system-sleep/n1x-auto-brightness
 systemctl daemon-reload
 systemctl enable n1x-auto-brightness.service
 systemctl restart n1x-auto-brightness.service

@@ -1,0 +1,10 @@
+#!/bin/sh
+# systemd system-sleep hook: n1x-auto-brightness must not write the backlight while the system
+# suspends (a write racing the NVIDIA driver's suspend left one suspend stuck before the tasks
+# were frozen, 2026-12-02). Stop it before, start it again after.
+systemctl is-enabled --quiet n1x-auto-brightness.service 2>/dev/null || exit 0
+case "$1" in
+pre)  systemctl stop n1x-auto-brightness.service ;;
+post) systemctl start --no-block n1x-auto-brightness.service ;;
+esac
+exit 0

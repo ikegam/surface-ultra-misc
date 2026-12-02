@@ -42,6 +42,14 @@ def read_lux(d):
     with open(d + "/in_illuminance_scale") as f: scale = float(f.read())
     return raw * scale
 
+def lid_closed():
+    for p in glob.glob("/proc/acpi/button/lid/*/state"):
+        try:
+            with open(p) as f:
+                if "closed" in f.read(): return True
+        except OSError: pass
+    return False
+
 def read_int(path, default=None):
     try:
         with open(path) as f: return int(f.read().strip())
@@ -61,8 +69,13 @@ def main():
         on = read_int(AUTO, 1) != 0
         if on != was_on:
             log("automatic brightness", "on" if on else "off"); was_on = on
+        # With the lid closed the sensor reads dark and a suspend is usually on its way: a
+        # backlight write then races the NVIDIA driver's suspend. Leave everything alone, and
+        # start from the measured light again when the lid opens.
+        if not on or lid_closed():
+            last, lux = None, None; continue
         cur = read_int(BL + "/brightness")
-        if not on or cur is None:
+        if cur is None:
             last = None; continue
         if not (als and os.path.exists(als)):
             als, lux = find_als(), None
@@ -84,6 +97,7 @@ def main():
         step = max(-STEP, min(STEP, want - cur))
         try:
             for _ in range(abs(step)):
+                if lid_closed(): break
                 cur += 1 if step > 0 else -1
                 write_int(BL + "/brightness", cur)
                 time.sleep(0.04)

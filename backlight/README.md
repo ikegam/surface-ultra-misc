@@ -11,6 +11,10 @@ follows Windows' lux -> nits curve for this machine. The sensor is the IIO devic
 
 - A change you make with the keys or the slider is kept as an offset on top of the curve and saved across restarts.
 - It moves in 1 % steps, at most 5 % a second, and ignores differences under 3 %.
+- It does nothing while the lid is closed, and a sleep hook stops it for the suspend. On 2026-12-02 a lid-close
+  suspend got stuck before the tasks were frozen, 3 s after the lid closed, while the first version was dimming
+  for the dark sensor; the machine stayed awake in a bag. A backlight write racing the NVIDIA driver's suspend is
+  the suspected cause, not a proven one.
 - `echo 0 | sudo tee /var/lib/n1x-auto-brightness/auto` turns it off, `1` on again.
 - The driver maps 0-100 to 20-400 nits, so the curve tops out at about 2,000 lux.
 

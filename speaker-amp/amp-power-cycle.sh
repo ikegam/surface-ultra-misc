@@ -11,7 +11,16 @@ set -u
 U=${SUDO_USER:-}; drv=/sys/bus/platform/drivers/mtk_sdw_mc
 usr() { [ -n "$U" ] && runuser -u "$U" -- env XDG_RUNTIME_DIR=/run/user/$(id -u "$U") systemctl --user "$@"; }
 
-profile() { [ -n "$U" ] && timeout 5 runuser -u "$U" -- env XDG_RUNTIME_DIR=/run/user/$(id -u "$U") pactl set-card-profile alsa_card.platform-mtk_sdw_mc "$1" 2>/dev/null; }
+CARD=alsa_card.platform-mtk_sdw_mc
+profile() {
+	[ -n "$U" ] || return 1
+	local id run="timeout 5 runuser -u $U -- env XDG_RUNTIME_DIR=/run/user/$(id -u "$U")"
+	if [ "$1" = off ]; then   # not saved: a saved "off" would leave the next boot without speakers
+		id=$($run pw-cli ls Device 2>/dev/null | grep -B12 "device.name = \"$CARD\"" | grep -oP '^\s*id \K[0-9]+' | tail -n1)
+		[ -n "$id" ] && $run pw-cli set-param "$id" Profile '{ index: 0, save: false }' >/dev/null 2>&1 && return 0
+	fi
+	$run pactl set-card-profile $CARD "$1" 2>/dev/null
+}
 
 echo "before: $(gpioget -c gpiochip0 -a 47 74)"
 stopped=

@@ -3164,7 +3164,19 @@ static int rt1320_pde23_event(struct snd_soc_dapm_widget *w,
 		regmap_write(rt1320->regmap,
 			SDW_SDCA_CTL(FUNC_NUM_AMP, RT1320_SDCA_ENT_PDE23,
 				RT1320_SDCA_CTL_REQ_POWER_STATE, 0), ps3);
-		rt1320_pde_transition_delay(rt1320, FUNC_NUM_AMP, RT1320_SDCA_ENT_PDE23, ps3);
+		/*
+		 * An amp whose DSP went wrong stays in PS0 here, at every stop from then
+		 * on, and crackles. Only a power cycle clears it: ask for one, as at
+		 * playback start (udev: 61-surface-ultra-amp.rules).
+		 */
+		if (rt1320_pde_transition_delay(rt1320, FUNC_NUM_AMP, RT1320_SDCA_ENT_PDE23, ps3) &&
+		    rt1320->fw_load_done) {
+			char *env[] = { "RT1320_DSP=lost", NULL };
+
+			rt1320_dsp_dump(rt1320, "stuck in PS0");
+			dev_warn(component->dev, "dsp: amp does not power down, asking for an amp power cycle\n");
+			kobject_uevent_env(&rt1320->sdw_slave->dev.kobj, KOBJ_CHANGE, env);
+		}
 		break;
 	default:
 		break;

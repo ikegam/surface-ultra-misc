@@ -45,6 +45,10 @@ This directory builds them **from your own Windows install** and changes the dri
     long runtime suspend one amp's DSP was sometimes not running, and the stereo image moved to the other side. If
     it is not running, the driver sends a uevent (`RT1320_DSP=lost`), and the udev rule `61-surface-ultra-amp.rules`
     power-cycles the amps through the sleep hook below (at most once per 10 min).
+  - sends the same uevent when an amp does not reach PS3 after playback stops (`PDE to PS3 is NOT ready`). Such an
+    amp stays in PS0 at every stop from then on, with a running DSP (`0x3fc2bfc4` = 5 or 7 instead of 3), so the
+    check at playback start passes; that speaker buzzes or crackles until the amps are power-cycled (seen on both
+    amps since 2026-12-02, cause unknown).
   - module option `silence_detect` (-1 = preset, on; 0 = off; 1 = on; applies at once). With the amps' silence
     detection on, after ~15 s of digital silence one amp came back ~2.5 s after the other. `install.sh` sets
     `silence_detect=0` in `/etc/modprobe.d/n1x-rt1320-silence.conf`.

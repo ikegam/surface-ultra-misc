@@ -54,6 +54,17 @@ on the author's machine:
   initramfs hook did not). Remove that parameter from a hand-written GRUB entry to get the graphical disk prompt back.
 - All other modules here built and loaded unchanged.
 
+**Omarchy 4.6.0 (2026-12-05), linux-omarchy 7.3.6-29.**
+
+- **Reinstall `dkms` after the update.** 4.6.0 replaces `nvidia-open-dkms` with the prebuilt
+  `linux-omarchy-nvidia-open` and then removes `dkms` as an orphan. The modules already built for the running kernel
+  stay, so the machine boots, but the next kernel update would not rebuild any module from here (keyboard, audio,
+  camera). `sudo pacman -S --asexplicit dkms` keeps it.
+- **`nvme.quirks` is no longer needed.** 7.3.6-29 carries a DMI quirk for this machine (patch `1119`) that shuts the
+  SSD down for suspend-to-idle. Checked here with a short suspend without the parameter (suspend succeeded, SSD
+  re-initialised on resume); power during a long sleep is not measured yet.
+- The `soundwire-mtk` srcversion guard and all modules here built unchanged for 7.3.6-29.
+
 **Hot sleep since Linux 7.3.6, with a workaround.** From the first 7.3.6-based kernel (linux-omarchy 7.3.6-1) every
 suspend is "hot": the SoC enters Standby-DRIPS but is woken every 0.5 s for the whole sleep, about 13 W where a normal
 sleep takes under 1 W. The cause is the SSD: up to 7.3.5 the NVMe driver shut the drive down for suspend-to-idle,

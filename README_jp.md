@@ -31,7 +31,7 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`wifi-powersave/`](wifi-powersave/) | バッテリー時だけ Wi-Fi の省電力 | 独立 |
 | [`audio-jack/`](audio-jack/) | ヘッドホンジャックの検出 | 独立(上流の Realtek ドライバ) |
 | [`speaker-amp/`](speaker-amp/) | スピーカー: Windows のアンプ DSP ファームとチューニングで鳴らす | 独立。teo さんの音声環境(UCM プロファイル、`n1x-sdw-settle`)と組み合わせて動く |
-| [`speaker-tuning/`](speaker-tuning/) | スピーカー: Windows の Dolby チューニングを PipeWire フィルタに(任意) | 独立 |
+| [`speaker-tuning/`](speaker-tuning/) | スピーカー: 低音強調とリミッタの PipeWire フィルタ(任意) | 独立 |
 | [`gpu-power/`](gpu-power/) | NVIDIA の電力管理(nvidia-powerd、RATED_TDP)の調査メモと診断ツール | 独立 |
 
 ## カーネルの更新

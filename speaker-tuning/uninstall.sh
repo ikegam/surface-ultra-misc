@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Remove the speaker tuning filter-chain installed by install.sh.
+# Remove the speaker filter-chain installed by install.sh.
+#   ./uninstall.sh [--no-restart]
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./common.sh
 
-[ -d "$CONVERTER/.git" ] || die "converter not found in $CONVERTER; nothing was installed by install.sh"
-run_converter --uninstall --no-activate "$@"
-restart_audio
+remove_old
+rm -f "$DST/$CONF"
+[ "${1:-}" = --no-restart ] || restart_audio

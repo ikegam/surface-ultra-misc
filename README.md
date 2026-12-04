@@ -31,7 +31,7 @@ Start there; the pieces below assume that setup.
 | [`wifi-powersave/`](wifi-powersave/) | Wi-Fi power save on battery only | independent |
 | [`audio-jack/`](audio-jack/) | headphone jack detection | independent (upstream Realtek driver) |
 | [`speaker-amp/`](speaker-amp/) | speakers: run the amps' DSP firmware and tuning from Windows | independent; works with their audio setup (UCM profile, `n1x-sdw-settle`) |
-| [`speaker-tuning/`](speaker-tuning/) | speakers: Windows Dolby tuning as a PipeWire filter (optional) | independent |
+| [`speaker-tuning/`](speaker-tuning/) | speakers: bass enhancer and limiter as a PipeWire filter (optional) | independent |
 | [`gpu-power/`](gpu-power/) | notes and probes on NVIDIA power management (nvidia-powerd, RATED_TDP) | independent |
 
 ## Kernel updates

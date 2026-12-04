@@ -761,7 +761,7 @@
  	pm_runtime_put_autosuspend(&slave->dev);
  
  	dev_dbg(&slave->dev, "%s hw_init complete\n", __func__);
-@@ -2589,12 +3153,14 @@
+@@ -2589,16 +3153,30 @@
  
  	switch (event) {
  	case SND_SOC_DAPM_POST_PMU:
@@ -776,7 +776,24 @@
  		regmap_write(rt1320->regmap,
  			SDW_SDCA_CTL(FUNC_NUM_AMP, RT1320_SDCA_ENT_PDE23,
  				RT1320_SDCA_CTL_REQ_POWER_STATE, 0), ps3);
-@@ -3019,9 +3585,18 @@
+-		rt1320_pde_transition_delay(rt1320, FUNC_NUM_AMP, RT1320_SDCA_ENT_PDE23, ps3);
++		/*
++		 * An amp whose DSP went wrong stays in PS0 here, at every stop from then
++		 * on, and crackles. Only a power cycle clears it: ask for one, as at
++		 * playback start (udev: 61-surface-ultra-amp.rules).
++		 */
++		if (rt1320_pde_transition_delay(rt1320, FUNC_NUM_AMP, RT1320_SDCA_ENT_PDE23, ps3) &&
++		    rt1320->fw_load_done) {
++			char *env[] = { "RT1320_DSP=lost", NULL };
++
++			rt1320_dsp_dump(rt1320, "stuck in PS0");
++			dev_warn(component->dev, "dsp: amp does not power down, asking for an amp power cycle\n");
++			kobject_uevent_env(&rt1320->sdw_slave->dev.kobj, KOBJ_CHANGE, env);
++		}
+ 		break;
+ 	default:
+ 		break;
+@@ -3019,9 +3597,18 @@
  	if (ret < 0 && ret != -EACCES)
  		return ret;
  
@@ -797,7 +814,7 @@
  
  	if (!ucontrol->value.integer.value[0])
  		rt1320->fw_load_done = false;
-@@ -3057,8 +3632,11 @@
+@@ -3057,8 +3644,11 @@
  		return ret;
  
  	if (snd_soc_dapm_get_bias_level(dapm) == SND_SOC_BIAS_OFF &&
@@ -810,7 +827,7 @@
  
  	if (!ucontrol->value.integer.value[0])
  		rt1320->rae_update_done = false;
-@@ -3250,9 +3828,13 @@
+@@ -3250,9 +3840,13 @@
  	struct sdw_port_config port_config;
  	struct sdw_port_config dmic_port_config[2];
  	struct sdw_stream_runtime *sdw_stream;
@@ -825,7 +842,7 @@
  	dev_dbg(dai->dev, "%s %s", __func__, dai->name);
  	sdw_stream = snd_soc_dai_get_dma_data(dai, substream);
  
-@@ -3262,6 +3844,27 @@
+@@ -3262,6 +3856,27 @@
  	if (!rt1320->sdw_slave)
  		return -EINVAL;
  
@@ -853,7 +870,7 @@
  	/* SoundWire specific configuration */
  	snd_sdw_params_to_config(substream, params, &stream_config, &port_config);
  
-@@ -3280,6 +3883,21 @@
+@@ -3280,6 +3895,21 @@
  				dmic_port_config[0].num = 8;
  				dmic_port_config[1].ch_mask = BIT(0) | BIT(1);
  				dmic_port_config[1].num = 10;
@@ -875,7 +892,7 @@
  				break;
  			case RT1321_DEV_ID:
  				num_channels = params_channels(params);
-@@ -3300,7 +3918,7 @@
+@@ -3300,7 +3930,7 @@
  		switch (rt1320->dev_id) {
  		case RT1320_DEV_ID:
  			retval = sdw_stream_add_slave(rt1320->sdw_slave, &stream_config,
@@ -884,7 +901,7 @@
  			break;
  		case RT1321_DEV_ID:
  			retval = sdw_stream_add_slave(rt1320->sdw_slave, &stream_config,
-@@ -3429,6 +4047,8 @@
+@@ -3429,6 +4059,8 @@
  	if (!rt1320->first_hw_init)
  		return 0;
  
@@ -893,7 +910,7 @@
  	ret = pm_runtime_resume(component->dev);
  	dev_dbg(&rt1320->sdw_slave->dev, "%s pm_runtime_resume, ret=%d", __func__, ret);
  	if (ret < 0 && ret != -EACCES)
-@@ -3560,6 +4180,7 @@
+@@ -3560,6 +4192,7 @@
  	rt1320->brown_out = 1;
  
  	INIT_WORK(&rt1320->load_dspfw_work, rt1320_load_dspfw_work);
@@ -901,7 +918,7 @@
  
  	ret =  devm_snd_soc_register_component(dev,
  				&soc_component_sdw_rt1320,
-@@ -3609,7 +4230,26 @@
+@@ -3609,7 +4242,26 @@
  {
  	struct  rt1320_sdw_priv *rt1320 = dev_get_drvdata(&slave->dev);
  

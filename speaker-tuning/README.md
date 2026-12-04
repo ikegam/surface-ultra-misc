@@ -5,8 +5,8 @@
 Part of [surface-ultra-misc](../README.md).
 
 Optional, on top of `speaker-amp`. The amps' DSP (speaker-amp) does the speaker correction, left and right
-separately; what it leaves out is body. This adds a bass enhancer (Calf) and a brickwall limiter (LSP) in front of
-the built-in speakers, as a PipeWire filter-chain (`surface-ultra-speaker.conf`). It is a WirePlumber smart filter:
+separately; what it leaves out is body. This adds a bass enhancer (Calf), a small EQ and a brickwall limiter (LSP)
+in front of the built-in speakers, as a PipeWire filter-chain (`surface-ultra-speaker.conf`). It is a WirePlumber smart filter:
 everything that plays on the speakers passes through it, the speakers stay the default output, and headphones are
 not affected.
 
@@ -34,6 +34,11 @@ Changes from the converted graph: no +4 dB boost (`volmax`) into the limiter and
 (ALR), which pulled everything, vocals included, up and down with the mix (speaker-amp's amp gain of 85 makes up
 for the boost in the analog domain); the limiter is a plain brickwall at -1 dBFS; the bass enhancer runs at 2
 instead of 3.98. Windows has the bass enhancer off, but without it this chassis loses its body.
+
+**Voicing.** Between the bass enhancer and the limiter: low shelf +4 dB at 120 Hz, +2.5 dB around 3 kHz (Q 0.9)
+for voices, high shelf +6 dB at 8 kHz. Picked by ear on 2026-12-04 from a set of candidates switched live; it is
+taste, not a measurement. Delete the three `bq_*` nodes per channel (and link `bass` straight to `limiter`) for the
+plain version.
 
 **What the bass enhancer does** (measured on the filter's output, 60 Hz at 0.25 + 1 kHz at 0.1 in): 60 Hz comes
 out at 0.89, the limiter's ceiling, with a third harmonic of 0.05. So it is mostly a strong bass lift (about

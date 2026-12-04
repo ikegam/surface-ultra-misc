@@ -1,7 +1,1 @@
-# OEM tuning data and anything generated from it stays on the local machine.
-*.xml
-*.irs
-*.conf
-*.json
-# our own WirePlumber rule (not OEM data)
-!wireplumber/*.conf
+# nothing generated here any more; the filter graph is surface-ultra-speaker.conf

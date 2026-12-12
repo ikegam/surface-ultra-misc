@@ -62,8 +62,23 @@ on the author's machine:
   camera). `sudo pacman -S --asexplicit dkms` keeps it.
 - **`nvme.quirks` is no longer needed.** 7.3.6-29 carries a DMI quirk for this machine (patch `1119`) that shuts the
   SSD down for suspend-to-idle. Checked here with a short suspend without the parameter (suspend succeeded, SSD
-  re-initialised on resume); power during a long sleep is not measured yet.
+  re-initialised on resume). A 16.7 h sleep on battery drew about 0.7 W.
 - The `soundwire-mtk` srcversion guard and all modules here built unchanged for 7.3.6-29.
+
+**Omarchy 4.6.1 (2026-12-10), linux-omarchy 7.3.6-47, NVIDIA 620.85.02.**
+
+- Nothing to do here: the `soundwire-mtk` srcversion guard passed (the stock driver is unchanged) and all twelve
+  DKMS modules built for 7.3.6-47. The `95-n1x-extract-uki` hook refreshed `/boot/n1x` by itself.
+- **Suspend still works with 620.85.02.** Sleep on battery draws 0.69-0.72 W, as before, and the wake timer's
+  2-hourly wake and re-suspend works. (One sleep measured 1.8 W: it started with the charger attached but not
+  charging, and the charger was pulled during the sleep. Sleep with the charger attached was always higher.)
+- 7.3.6-30 and later lock the kernel down when Secure Boot is on, and then refuse unsigned modules, which includes
+  every DKMS module here. With Secure Boot off (as on the author's machine) nothing changes.
+- **Resume shows no lock screen for about 15 s, then the screen goes dark.** After every resume the NVIDIA driver logs
+  two `Flip event timeout on head 0`, each stalling the compositor for 3 s, and the lock screen does not show. Omarchy's
+  lock blanks the display 15 s after a resume without input (`resumeMs` in `plugins/lock/Service.qml`), so the
+  backlight comes on, goes off, and comes back on at a key press. Press a key after opening the lid. The flip
+  timeout fix ([omarchy-pkgs #4350](https://github.com/omacom/omarchy-pkgs/pull/4350)) came after 7.3.6-47.
 
 **Hot sleep since Linux 7.3.6, with a workaround.** From the first 7.3.6-based kernel (linux-omarchy 7.3.6-1) every
 suspend is "hot": the SoC enters Standby-DRIPS but is woken every 0.5 s for the whole sleep, about 13 W where a normal

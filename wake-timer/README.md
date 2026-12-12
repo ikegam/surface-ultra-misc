@@ -33,11 +33,13 @@ memory-mapped timer frame of the SoC (GTDT frame 1, 0x1C450000, GSI 731) as a wa
 the same block, frames and interrupts as the Yoga.
 
 - The module arms the timer at every suspend (`period`, default 7200 s).
-- The sleep hook sees a wake by the timer and suspends again 6 s later. It stays awake if the lid changed state in
-  those 6 s.
+- The sleep hook sees a wake by the timer and suspends again once the speaker amps are quiet: 15 s after the wake
+  at the earliest, when the RT1320 amps have logged nothing for 10 s, 2 minutes at the latest. (Suspending while
+  the amps were still reloading their DSP firmware hung the machine once.) It stays awake if the lid changed state
+  in the meantime.
 - Each timer wake adds a `wake-timer:` line to `/var/log/n1x-sleep.log`.
 
-With the lid open, the screen comes on for those few seconds.
+With the lid open, the screen comes on for that time.
 
 ## Install
 

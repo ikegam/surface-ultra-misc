@@ -19,15 +19,25 @@ post)
 		note "timer wake #$(cat $P/fires), staying awake (test)"
 		exit 0
 	fi
-	note "timer wake #$(cat $P/fires), back to sleep in 6 s"
-	systemd-run --quiet --on-active=6 --timer-property=AccuracySec=1s "$0" resuspend "$(lid)"
+	note "timer wake #$(cat $P/fires), back to sleep once the speaker amps are quiet (15 s at least)"
+	systemd-run --quiet --on-active=15 --timer-property=AccuracySec=1s "$0" resuspend "$(lid)"
 	;;
 resuspend)
-	# Somebody opened or closed the lid in the meantime: they are using the machine.
-	if [ "$(lid)" != "$2" ]; then
-		note "lid went from $2 to $(lid), staying awake"
-		exit 0
-	fi
+	# The RT1320 speaker amps reload their DSP firmware after a resume, and recover by
+	# themselves when that fails, which takes several seconds. Suspending in the middle of it
+	# hung the machine for good once (12-06 03:14, 6 s after a timer wake). Wait until the amps
+	# have logged nothing for 10 s, for 2 minutes at most.
+	for ((waited = 15; waited < 120; waited += 3)); do
+		# Somebody opened or closed the lid in the meantime: they are using the machine.
+		if [ "$(lid)" != "$2" ]; then
+			note "lid went from $2 to $(lid), staying awake"
+			exit 0
+		fi
+		[ -z "$(journalctl -k -q --since -10s -g 'rt1320|sdw:|soundwire' -o cat 2>/dev/null)" ] && break
+		sleep 3
+	done
+	[ "$(lid)" = "$2" ] || { note "lid went from $2 to $(lid), staying awake"; exit 0; }
+	note "back to sleep ${waited} s after the wake"
 	/usr/bin/systemctl suspend
 	;;
 esac

@@ -449,7 +449,7 @@
  		regcache_cache_bypass(rt1320->regmap, false);
  
  		if (!dev_fw_match) {
-@@ -2262,6 +2594,53 @@
+@@ -2262,6 +2594,61 @@
  
  	switch (rt1320->dev_id) {
  	case RT1320_DEV_ID:
@@ -478,7 +478,15 @@
 +			dev_info(dev, "dsp start: 0x3fc2bfc4=%#x after %u ms (bias %d, card %s)\n", v, 100 + k * 20,
 +				 snd_soc_dapm_get_bias_level(dapm),
 +				 rt1320->component->card ? rt1320->component->card->name : "-");
++			/*
++			 * Past the bypassed load: the cache still holds the flag from the
++			 * last start, so a cached update_bits never reached the amp after
++			 * rt1320_dsp_full_reset() cleared it, and the playback-start check
++			 * then saw a running DSP as lost (needless power cycles after resume).
++			 */
++			regcache_cache_bypass(rt1320->regmap, true);
 +			regmap_update_bits(rt1320->regmap, 0xd613, 0x02, 0x02);
++			regcache_cache_bypass(rt1320->regmap, false);
 +			rt1320_dsp_release_holds(rt1320);
 +
 +			rt1320_dsp_hold(rt1320);
@@ -503,7 +511,7 @@
  		/* run RAM code */
  		regmap_read(rt1320->regmap, 0x3fc2bfc0, &val);
  		val |= 0x8;
-@@ -2297,12 +2676,23 @@
+@@ -2297,12 +2684,23 @@
  	}
  
  	/* enable DSP FW */
@@ -529,7 +537,7 @@
  	/* DSP clock switches to PLL */
  	regmap_write(rt1320->regmap, 0xc081, 0xfc);
  	/* pass DSP settings */
-@@ -2315,10 +2705,9 @@
+@@ -2315,10 +2713,9 @@
  	pm_runtime_mark_last_busy(dev);
  
  _exit_:
@@ -543,7 +551,7 @@
  
  	snd_soc_dapm_mutex_unlock(dapm);
  }
-@@ -2329,12 +2718,112 @@
+@@ -2329,12 +2726,112 @@
  		container_of(work, struct rt1320_sdw_priv, load_dspfw_work);
  	int ret;
  
@@ -658,7 +666,7 @@
  }
  
  static void rt1320_vc_preset(struct rt1320_sdw_priv *rt1320)
-@@ -2416,6 +2905,59 @@
+@@ -2416,6 +2913,59 @@
  	}
  }
  
@@ -718,7 +726,7 @@
  static int rt1320_io_init(struct device *dev, struct sdw_slave *slave)
  {
  	struct rt1320_sdw_priv *rt1320 = dev_get_drvdata(dev);
-@@ -2471,6 +3013,25 @@
+@@ -2471,6 +3021,25 @@
  
  	/* initialization write */
  	if ((amp_func_status & FUNCTION_NEEDS_INITIALIZATION) || !rt1320->first_hw_init) {
@@ -744,7 +752,7 @@
  		switch (rt1320->dev_id) {
  		case RT1320_DEV_ID:
  			if (rt1320->version_id < RT1320_VC)
-@@ -2488,6 +3049,7 @@
+@@ -2488,6 +3057,7 @@
  		regmap_write(rt1320->regmap,
  			SDW_SDCA_CTL(FUNC_NUM_AMP, RT1320_SDCA_ENT0, RT1320_SDCA_CTL_FUNC_STATUS, 0),
  			FUNCTION_NEEDS_INITIALIZATION);
@@ -752,7 +760,7 @@
  
  		/* reload DSP FW */
  		if (rt1320->fw_load_done)
-@@ -2526,6 +3088,8 @@
+@@ -2526,6 +3096,8 @@
  	rt1320->first_hw_init = true;
  	rt1320->hw_init = true;
  
@@ -761,7 +769,7 @@
  	pm_runtime_put_autosuspend(&slave->dev);
  
  	dev_dbg(&slave->dev, "%s hw_init complete\n", __func__);
-@@ -2589,16 +3153,30 @@
+@@ -2589,16 +3161,30 @@
  
  	switch (event) {
  	case SND_SOC_DAPM_POST_PMU:
@@ -793,7 +801,7 @@
  		break;
  	default:
  		break;
-@@ -3019,9 +3597,24 @@
+@@ -3019,9 +3605,24 @@
  	if (ret < 0 && ret != -EACCES)
  		return ret;
  
@@ -820,7 +828,7 @@
  
  	if (!ucontrol->value.integer.value[0])
  		rt1320->fw_load_done = false;
-@@ -3057,8 +3650,11 @@
+@@ -3057,8 +3658,11 @@
  		return ret;
  
  	if (snd_soc_dapm_get_bias_level(dapm) == SND_SOC_BIAS_OFF &&
@@ -833,7 +841,7 @@
  
  	if (!ucontrol->value.integer.value[0])
  		rt1320->rae_update_done = false;
-@@ -3250,9 +3846,13 @@
+@@ -3250,9 +3854,13 @@
  	struct sdw_port_config port_config;
  	struct sdw_port_config dmic_port_config[2];
  	struct sdw_stream_runtime *sdw_stream;
@@ -848,7 +856,7 @@
  	dev_dbg(dai->dev, "%s %s", __func__, dai->name);
  	sdw_stream = snd_soc_dai_get_dma_data(dai, substream);
  
-@@ -3262,6 +3862,27 @@
+@@ -3262,6 +3870,27 @@
  	if (!rt1320->sdw_slave)
  		return -EINVAL;
  
@@ -876,7 +884,7 @@
  	/* SoundWire specific configuration */
  	snd_sdw_params_to_config(substream, params, &stream_config, &port_config);
  
-@@ -3280,6 +3901,21 @@
+@@ -3280,6 +3909,21 @@
  				dmic_port_config[0].num = 8;
  				dmic_port_config[1].ch_mask = BIT(0) | BIT(1);
  				dmic_port_config[1].num = 10;
@@ -898,7 +906,7 @@
  				break;
  			case RT1321_DEV_ID:
  				num_channels = params_channels(params);
-@@ -3300,7 +3936,7 @@
+@@ -3300,7 +3944,7 @@
  		switch (rt1320->dev_id) {
  		case RT1320_DEV_ID:
  			retval = sdw_stream_add_slave(rt1320->sdw_slave, &stream_config,
@@ -907,7 +915,7 @@
  			break;
  		case RT1321_DEV_ID:
  			retval = sdw_stream_add_slave(rt1320->sdw_slave, &stream_config,
-@@ -3429,6 +4065,8 @@
+@@ -3429,6 +4073,8 @@
  	if (!rt1320->first_hw_init)
  		return 0;
  
@@ -916,7 +924,7 @@
  	ret = pm_runtime_resume(component->dev);
  	dev_dbg(&rt1320->sdw_slave->dev, "%s pm_runtime_resume, ret=%d", __func__, ret);
  	if (ret < 0 && ret != -EACCES)
-@@ -3560,6 +4198,7 @@
+@@ -3560,6 +4206,7 @@
  	rt1320->brown_out = 1;
  
  	INIT_WORK(&rt1320->load_dspfw_work, rt1320_load_dspfw_work);
@@ -924,7 +932,7 @@
  
  	ret =  devm_snd_soc_register_component(dev,
  				&soc_component_sdw_rt1320,
-@@ -3609,7 +4248,26 @@
+@@ -3609,7 +4256,26 @@
  {
  	struct  rt1320_sdw_priv *rt1320 = dev_get_drvdata(&slave->dev);
  

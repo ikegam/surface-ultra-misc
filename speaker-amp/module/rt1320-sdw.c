@@ -3597,7 +3597,13 @@ static int rt1320_dspfw_load_put(struct snd_kcontrol *kcontrol,
 	if (ret < 0 && ret != -EACCES)
 		return ret;
 
-	if (auto_dspfw && ucontrol->value.integer.value[0] && !rt1320->fw_load_done) {
+	if (!auto_dspfw) {
+		/*
+		 * auto_dspfw=0 means the amps run without the DSP FW (ROM path). alsactl
+		 * restores this control as "on" whenever the card comes up, which used to
+		 * load the FW right away; to load it by hand, set auto_dspfw=1 first.
+		 */
+	} else if (ucontrol->value.integer.value[0] && !rt1320->fw_load_done) {
 		/*
 		 * alsactl restores this control at boot, right before the bus reset
 		 * described at auto_dspfw_delay_ms: go through the delayed path.

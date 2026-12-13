@@ -71,7 +71,10 @@ This directory builds them **from your own Windows install** and changes the dri
 - `amp-power-cycle.sh` (rescue, normally not needed) power-cycles both amps through their LDO enables, as ACPI
   `CNT0._PS3`/`_PS0` do on Windows (GPIO 74 = amp 1, GPIO 47 = amp 2); Linux never calls those. Use it when the
   speakers crackle or drop out after a bus error: a module reload alone leaves the amps in that state. Module
-  options can follow (e.g. `auto_dspfw=0`).
+  options can follow: `auto_dspfw=0` brings the amps up without the DSP FW (ROM path), e.g. for an A/B
+  comparison. The automatic recovery is held off while it runs. With `auto_dspfw=0` the driver no longer loads
+  the FW when alsactl restores the "DSP FW Update" control at card bind (2026-12-13); `speaker-amp-gain` still
+  loads it when the speaker opens, so bypass that hook for a DSP-off test.
 - `speaker-amp-gain` also sets the amps' channel routing as Windows does (left amp `L,L`, right amp `R,R`; the
   driver default `L,R` on both collapses the stereo image to the middle).
 - `speaker-amp-gain`: their UCM profile caps the amp gain at 75 (-9 dB) because no speaker protection was loaded.

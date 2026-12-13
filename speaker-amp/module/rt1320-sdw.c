@@ -2619,7 +2619,15 @@ struct rt1320_dspfwheader {
 			dev_info(dev, "dsp start: 0x3fc2bfc4=%#x after %u ms (bias %d, card %s)\n", v, 100 + k * 20,
 				 snd_soc_dapm_get_bias_level(dapm),
 				 rt1320->component->card ? rt1320->component->card->name : "-");
+			/*
+			 * Past the bypassed load: the cache still holds the flag from the
+			 * last start, so a cached update_bits never reached the amp after
+			 * rt1320_dsp_full_reset() cleared it, and the playback-start check
+			 * then saw a running DSP as lost (needless power cycles after resume).
+			 */
+			regcache_cache_bypass(rt1320->regmap, true);
 			regmap_update_bits(rt1320->regmap, 0xd613, 0x02, 0x02);
+			regcache_cache_bypass(rt1320->regmap, false);
 			rt1320_dsp_release_holds(rt1320);
 
 			rt1320_dsp_hold(rt1320);

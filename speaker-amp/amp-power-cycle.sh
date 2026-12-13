@@ -22,6 +22,11 @@ profile() {
 	$run pactl set-card-profile $CARD "$1" 2>/dev/null
 }
 
+# Closing the card can make an amp with a broken DSP ask for an automatic power cycle
+# (61-surface-ultra-amp.rules); that one would hold the LDO lines while we need them.
+# The recovery skips itself within 10 min of this stamp, and we are doing its job anyway.
+touch /run/amp-sleep.recover
+while systemctl -q is-active surface-ultra-amp-recover surface-ultra-amp-resume 2>/dev/null; do sleep 1; done
 echo "before: $(gpioget -c gpiochip0 -a 47 74)"
 stopped=
 if profile off; then echo "card profile off (PipeWire keeps running)"

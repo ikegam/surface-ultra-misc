@@ -59,6 +59,11 @@ Linux はそれなしで鳴らしている。カーネルの `rt1320-sdw` には
     スピーカーから交互にジッジッと音がする(2026-11-15 と 2026-12-16)ので、オフのままにしている。
     `acpi_init_keep_dd08`(初期値はオン)は `0xdd08`〜`0xdd0b` をテーブルから外す。これではジッジッは止まらな
     かった。
+  - DSP の SRAM(`0x10000000`〜`0x10008fff`、`0x1000c000`〜`0x1000cfff`、`0x1000d800`〜`0x1000dfff`)をレジスタ
+    キャッシュに入れない。上流の eb169cc54b87("ASoC: rt1320: make SRAM registers readable to stop being
+    cached")と同じ変更。これまではプリセットの SRAM への書き込み 37 個がキャッシュされ、バスがつなぎ直される
+    たびに、動いている DSP の上から書き直されていた。RAE チューニングの窓 `0x1000d000`〜`0x1000d7ff` は、意図
+    してキャッシュのままにしている。
 - `surface-ultra-amp-sleep`(systemd-sleep フック、`/usr/lib/systemd/system-sleep/` に入る)は、Windows が
   `CNT0._PS3` でやるように、s2idle の間アンプの電源を切る。Linux はこれを呼ばないので、アンプはスリープ中も給電
   されたままで、DSP が壊れた状態で戻ることがあった。スリープ前に PipeWire を止め、カードを外し、アンプのドライバを

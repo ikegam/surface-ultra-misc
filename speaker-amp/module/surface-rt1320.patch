@@ -18,7 +18,34 @@
  #include "rt1320-sdw.h"
  #include "rt-sdw-common.h"
  
-@@ -1167,6 +1172,50 @@
+@@ -890,8 +895,14 @@
+ 	case 0xf01e:
+ 	case 0xf717 ... 0xf719:
+ 	case 0xf720 ... 0xf723:
+-	case 0x1000cd91 ... 0x1000cd96:
+-	case RT1321_PATCH_MAIN_VER ... RT1321_PATCH_BETA_VER:
++	/*
++	 * eb169cc upstream: the SRAM is readable, so the volatile flag below
++	 * takes effect and it is no longer cached and replayed on every
++	 * re-attach. 0x1000d000-0x1000d7ff (RAE tuning window) stays cached.
++	 */
++	case 0x10000000 ... 0x10008fff:
++	case 0x1000c000 ... 0x1000cfff:
++	case 0x1000d800 ... 0x1000dfff:
+ 	case 0x1000f008:
+ 	case 0x1000f021:
+ 	case 0x20003000 ... 0x2000300f:
+@@ -996,7 +1007,8 @@
+ 	case 0xf717 ... 0xf719:
+ 	case 0xf720 ... 0xf723:
+ 	case 0x10000000 ... 0x10008fff:
+-	case 0x1000c000 ... 0x1000dfff:
++	case 0x1000c000 ... 0x1000cfff:
++	case 0x1000d800 ... 0x1000dfff:
+ 	case 0x1000f008:
+ 	case 0x1000f021:
+ 	case 0x2000300e ... 0x2000300f:
+@@ -1167,6 +1179,50 @@
  	return 0;
  }
  
@@ -69,7 +96,7 @@
  static void rt1320_data_rw(struct rt1320_sdw_priv *rt1320, unsigned int start,
  			   unsigned char *data, unsigned int size, enum rt1320_rw_type rw)
  {
-@@ -1917,6 +1966,15 @@
+@@ -1917,6 +1973,15 @@
  	rt1320_pde_transition_delay(rt1320, FUNC_NUM_AMP, RT1320_SDCA_ENT_PDE23, 0x03);
  }
  
@@ -85,7 +112,7 @@
  static int rt1320_rae_load(struct rt1320_sdw_priv *rt1320)
  {
  	struct device *dev = &rt1320->sdw_slave->dev;
-@@ -1931,6 +1989,7 @@
+@@ -1931,6 +1996,7 @@
  	const char *dmi_vendor, *dmi_product, *dmi_sku;
  	int len_vendor, len_product, len_sku;
  	char rae_filename[512];
@@ -93,7 +120,7 @@
  	char tag[5];
  	int ret = 0;
  	int retry = 200;
-@@ -1947,18 +2006,25 @@
+@@ -1947,18 +2013,25 @@
  		snprintf(rae_filename, sizeof(rae_filename),
  			 "realtek/rt1320/rt1320_RAE_%.*s_%.*s_%.*s.dat",
  			 len_vendor, dmi_vendor, len_product, dmi_product, len_sku, dmi_sku);
@@ -125,7 +152,7 @@
  	if (rae_fw) {
  
  		switch (rt1320->dev_id) {
-@@ -2092,14 +2158,199 @@
+@@ -2092,14 +2165,199 @@
  	rt1320->rae_update_done = true;
  
  _exit_:
@@ -329,7 +356,7 @@
  static void rt1320_dspfw_load_code(struct rt1320_sdw_priv *rt1320)
  {
  struct rt1320_imageinfo {
-@@ -2128,6 +2379,8 @@
+@@ -2128,6 +2386,8 @@
  	int len_vendor, len_product, len_sku;
  	unsigned char boot_mode = 0; /* 0: from RAM; 1: from ROM */
  	unsigned char has_0x3fc00000 = 0;
@@ -338,7 +365,7 @@
  	char filename[512];
  
  	dmi_vendor = dmi_get_system_info(DMI_SYS_VENDOR);
-@@ -2154,17 +2407,60 @@
+@@ -2154,17 +2414,60 @@
  	}
  
  	snd_soc_dapm_mutex_lock(dapm);
@@ -406,7 +433,7 @@
  	request_firmware(&fw, filename, dev);
  	if (fw) {
  		fwheader = (struct rt1320_dspfwheader *)fw->data;
-@@ -2199,6 +2495,16 @@
+@@ -2199,6 +2502,16 @@
  			sec[i].len = ptr_img->size - hdr_size;
  			sec[i].buf = fw_data + hdr_size;
  
@@ -423,7 +450,7 @@
  			dev_dbg(dev, "%s, hdr_size=%d, sec[%d].buf[0]=0x%x\n",
  				__func__, hdr_size, i, sec[i].buf[0]);
  
-@@ -2249,6 +2555,34 @@
+@@ -2249,6 +2562,34 @@
  			dev_dbg(dev, "%s, BRA downloading FW done..\n", __func__);
  		}
  
@@ -458,7 +485,7 @@
  		regcache_cache_bypass(rt1320->regmap, false);
  
  		if (!dev_fw_match) {
-@@ -2262,6 +2596,61 @@
+@@ -2262,6 +2603,61 @@
  
  	switch (rt1320->dev_id) {
  	case RT1320_DEV_ID:
@@ -520,7 +547,7 @@
  		/* run RAM code */
  		regmap_read(rt1320->regmap, 0x3fc2bfc0, &val);
  		val |= 0x8;
-@@ -2297,12 +2686,23 @@
+@@ -2297,12 +2693,23 @@
  	}
  
  	/* enable DSP FW */
@@ -546,7 +573,7 @@
  	/* DSP clock switches to PLL */
  	regmap_write(rt1320->regmap, 0xc081, 0xfc);
  	/* pass DSP settings */
-@@ -2315,10 +2715,9 @@
+@@ -2315,10 +2722,9 @@
  	pm_runtime_mark_last_busy(dev);
  
  _exit_:
@@ -560,7 +587,7 @@
  
  	snd_soc_dapm_mutex_unlock(dapm);
  }
-@@ -2329,12 +2728,112 @@
+@@ -2329,12 +2735,112 @@
  		container_of(work, struct rt1320_sdw_priv, load_dspfw_work);
  	int ret;
  
@@ -675,7 +702,7 @@
  }
  
  static void rt1320_vc_preset(struct rt1320_sdw_priv *rt1320)
-@@ -2416,6 +2915,176 @@
+@@ -2416,6 +2922,176 @@
  	}
  }
  
@@ -852,7 +879,7 @@
  static int rt1320_io_init(struct device *dev, struct sdw_slave *slave)
  {
  	struct rt1320_sdw_priv *rt1320 = dev_get_drvdata(dev);
-@@ -2471,11 +3140,36 @@
+@@ -2471,11 +3147,36 @@
  
  	/* initialization write */
  	if ((amp_func_status & FUNCTION_NEEDS_INITIALIZATION) || !rt1320->first_hw_init) {
@@ -890,7 +917,7 @@
  				rt1320_vc_preset(rt1320);
  			break;
  		case RT1321_DEV_ID:
-@@ -2488,6 +3182,7 @@
+@@ -2488,6 +3189,7 @@
  		regmap_write(rt1320->regmap,
  			SDW_SDCA_CTL(FUNC_NUM_AMP, RT1320_SDCA_ENT0, RT1320_SDCA_CTL_FUNC_STATUS, 0),
  			FUNCTION_NEEDS_INITIALIZATION);
@@ -898,7 +925,7 @@
  
  		/* reload DSP FW */
  		if (rt1320->fw_load_done)
-@@ -2526,6 +3221,8 @@
+@@ -2526,6 +3228,8 @@
  	rt1320->first_hw_init = true;
  	rt1320->hw_init = true;
  
@@ -907,7 +934,7 @@
  	pm_runtime_put_autosuspend(&slave->dev);
  
  	dev_dbg(&slave->dev, "%s hw_init complete\n", __func__);
-@@ -2589,16 +3286,30 @@
+@@ -2589,16 +3293,30 @@
  
  	switch (event) {
  	case SND_SOC_DAPM_POST_PMU:
@@ -939,7 +966,7 @@
  		break;
  	default:
  		break;
-@@ -3019,9 +3730,24 @@
+@@ -3019,9 +3737,24 @@
  	if (ret < 0 && ret != -EACCES)
  		return ret;
  
@@ -966,7 +993,7 @@
  
  	if (!ucontrol->value.integer.value[0])
  		rt1320->fw_load_done = false;
-@@ -3057,8 +3783,11 @@
+@@ -3057,8 +3790,11 @@
  		return ret;
  
  	if (snd_soc_dapm_get_bias_level(dapm) == SND_SOC_BIAS_OFF &&
@@ -979,7 +1006,7 @@
  
  	if (!ucontrol->value.integer.value[0])
  		rt1320->rae_update_done = false;
-@@ -3250,9 +3979,13 @@
+@@ -3250,9 +3986,13 @@
  	struct sdw_port_config port_config;
  	struct sdw_port_config dmic_port_config[2];
  	struct sdw_stream_runtime *sdw_stream;
@@ -994,7 +1021,7 @@
  	dev_dbg(dai->dev, "%s %s", __func__, dai->name);
  	sdw_stream = snd_soc_dai_get_dma_data(dai, substream);
  
-@@ -3262,6 +3995,27 @@
+@@ -3262,6 +4002,27 @@
  	if (!rt1320->sdw_slave)
  		return -EINVAL;
  
@@ -1022,7 +1049,7 @@
  	/* SoundWire specific configuration */
  	snd_sdw_params_to_config(substream, params, &stream_config, &port_config);
  
-@@ -3280,6 +4034,21 @@
+@@ -3280,6 +4041,21 @@
  				dmic_port_config[0].num = 8;
  				dmic_port_config[1].ch_mask = BIT(0) | BIT(1);
  				dmic_port_config[1].num = 10;
@@ -1044,7 +1071,7 @@
  				break;
  			case RT1321_DEV_ID:
  				num_channels = params_channels(params);
-@@ -3300,7 +4069,7 @@
+@@ -3300,7 +4076,7 @@
  		switch (rt1320->dev_id) {
  		case RT1320_DEV_ID:
  			retval = sdw_stream_add_slave(rt1320->sdw_slave, &stream_config,
@@ -1053,7 +1080,7 @@
  			break;
  		case RT1321_DEV_ID:
  			retval = sdw_stream_add_slave(rt1320->sdw_slave, &stream_config,
-@@ -3429,6 +4198,8 @@
+@@ -3429,6 +4205,8 @@
  	if (!rt1320->first_hw_init)
  		return 0;
  
@@ -1062,7 +1089,7 @@
  	ret = pm_runtime_resume(component->dev);
  	dev_dbg(&rt1320->sdw_slave->dev, "%s pm_runtime_resume, ret=%d", __func__, ret);
  	if (ret < 0 && ret != -EACCES)
-@@ -3560,6 +4331,7 @@
+@@ -3560,6 +4338,7 @@
  	rt1320->brown_out = 1;
  
  	INIT_WORK(&rt1320->load_dspfw_work, rt1320_load_dspfw_work);
@@ -1070,7 +1097,7 @@
  
  	ret =  devm_snd_soc_register_component(dev,
  				&soc_component_sdw_rt1320,
-@@ -3609,7 +4381,26 @@
+@@ -3609,7 +4388,26 @@
  {
  	struct  rt1320_sdw_priv *rt1320 = dev_get_drvdata(&slave->dev);
  

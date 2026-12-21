@@ -59,6 +59,10 @@ This directory builds them **from your own Windows install** and changes the dri
     (`0xc5d1` = 0x85, `0xd486` = 0x43) and the DSP starts, but on this machine the left and right speakers then tick
     in turn (2026-11-15 and 2026-12-16), so it stays off. `acpi_init_keep_dd08` (default on) leaves
     `0xdd08`-`0xdd0b` out of the table; that did not stop the ticking.
+  - keeps the DSP SRAM (`0x10000000`-`0x10008fff`, `0x1000c000`-`0x1000cfff`, `0x1000d800`-`0x1000dfff`) out of the
+    register cache, as upstream eb169cc54b87 ("ASoC: rt1320: make SRAM registers readable to stop being cached")
+    does. Before, the preset's 37 SRAM writes were cached and written again over the running DSP at every bus
+    re-attach. The RAE tuning window `0x1000d000`-`0x1000d7ff` stays cached on purpose.
 - `surface-ultra-amp-sleep` (systemd-sleep hook, installed to `/usr/lib/systemd/system-sleep/`) powers the amps
   off for s2idle, as Windows does with `CNT0._PS3`. Linux never runs it, so the amps stayed powered through sleep
   and the DSP could come back broken. Before sleep it stops PipeWire, unbinds the card, unloads the amp driver and

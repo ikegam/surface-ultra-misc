@@ -71,3 +71,7 @@ the draw is 8-16 W where a normal sleep takes about 0.7 W.
   `n1x-sleep-log` prints them as `s2idle-entries:`.
 - For a sleep with more than 20 entries on one CPU, `n1x-sleep-log` saves that CPU's IRQ, timer and IPI events to
   `/var/log/n1x-sleep-wake-trace.txt` (ftrace instance `n1xsleep`).
+- `n1x-sleep-log` also saves the SPM SYSRAM pages (0x12F000, 0x130000: firmware sleep telemetry) before and after
+  each sleep, keeps them in `/var/lib/n1x-sleep-spm/` for every sleep that cycled (`<time>-cycled-<n>-{pre,post}.bin`,
+  the newest 40) and for the last one that did not (`last-normal-{pre,post}.bin`), to compare the two. With the
+  wake-timer guard on, a cycling sleep ends after about a minute, so the wake trace holds its first cycles.

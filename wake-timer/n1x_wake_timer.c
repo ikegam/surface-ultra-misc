@@ -15,6 +15,16 @@
  *   /sys/module/n1x_wake_timer/parameters/seconds  write N: fire once in N s (0 = cancel)
  *   /sys/module/n1x_wake_timer/parameters/period   N > 0: arm N s at every suspend
  *   /sys/module/n1x_wake_timer/parameters/fires    timer wakes so far
+ *
+ * s2idle guard (added for the Surface): some sleeps never settle. The SoC leaves its deepest
+ * state every ~0.5 s on its own and Linux goes straight back, for hours (hot in a bag, ~15 W).
+ * timekeeping_resume() runs once per such cycle, so a kprobe on it counts them; after
+ * guard_cycles cycles the timer is fired at once, which ends the sleep like a timer wake, and
+ * the system-sleep hook suspends again.
+ *
+ *   guard_cycles   cycles before the guard wakes the system (0 = off; 120 = about one minute)
+ *   guard_fires    guard wakes so far
+ *   last_cycles    s2idle cycles of the last suspend
  */
 #include <linux/module.h>
 #include <linux/acpi.h>
@@ -24,6 +34,7 @@
 #include <linux/pm_wakeup.h>
 #include <linux/suspend.h>
 #include <linux/delay.h>
+#include <linux/kprobes.h>
 
 #define CNTCTL_BASE	0x1C430000UL
 #define FRAME_BASE(n)	(0x1C440000UL + (n) * 0x10000UL)
@@ -51,12 +62,21 @@ static unsigned int period;
 module_param(period, uint, 0644);
 static unsigned int fires;
 module_param(fires, uint, 0444);
+static unsigned int guard_cycles = 120;
+module_param(guard_cycles, uint, 0644);
+static unsigned int guard_fires;
+module_param(guard_fires, uint, 0444);
+static unsigned int last_cycles;
+module_param(last_cycles, uint, 0444);
 
 static void __iomem *base;
 static u64 rate;
 static int irq = -1;
 static struct wakeup_source *ws;
 static bool fired;
+static bool suspending, guard_armed, kp_ok;
+static unsigned int cycles;
+static u64 first_cycle, guard_at;	/* frame counter ticks: it runs while timekeeping is suspended */
 static u64 deadline;
 static DEFINE_SPINLOCK(lock);
 
@@ -106,6 +126,8 @@ static irqreturn_t wake_irq(int irqn, void *data)
 	deadline = 0;
 	fired = true;
 	fires++;
+	if (guard_armed)
+		guard_fires++;
 	pm_wakeup_ws_event(ws, 3000, true);
 	return IRQ_HANDLED;
 }
@@ -134,19 +156,46 @@ static int seconds_get(char *buf, const struct kernel_param *kp)
 static const struct kernel_param_ops seconds_ops = { .set = seconds_set, .get = seconds_get };
 module_param_cb(seconds, &seconds_ops, NULL, 0644);
 
+/* Runs once per s2idle cycle, on the last CPU out, with interrupts off. */
+static int tk_resume_pre(struct kprobe *p, struct pt_regs *regs)
+{
+	if (!READ_ONCE(suspending))
+		return 0;
+	if (++cycles == 1)
+		first_cycle = now();
+	if (guard_cycles && cycles >= guard_cycles && !guard_armed) {
+		guard_armed = true;
+		guard_at = now();
+		arm(0);		/* fires at once: a normal timer wake ends the sleep */
+	}
+	return 0;
+}
+static struct kprobe kp = { .symbol_name = "timekeeping_resume", .pre_handler = tk_resume_pre };
+
 static int pm_cb(struct notifier_block *nb, unsigned long ev, void *p)
 {
 	switch (ev) {
 	case PM_SUSPEND_PREPARE:
+		cycles = 0;
+		guard_armed = false;
 		if (period)
 			arm(period);
+		WRITE_ONCE(suspending, true);
 		break;
 	case PM_POST_SUSPEND:
-		if (fired)
+		WRITE_ONCE(suspending, false);
+		last_cycles = cycles;
+		if (guard_armed)
+			pr_warn("n1x_wake_timer: s2idle guard: %u wake cycles in %llu s, woke the system (guard wake #%u)\n",
+				cycles, div64_u64(guard_at - first_cycle, rate), guard_fires);
+		else if (fired)
 			pr_info("n1x_wake_timer: woke the system (wake #%u)\n", fires);
-		if (period)
+		if (cycles > 8 && !guard_armed)
+			pr_info("n1x_wake_timer: %u s2idle wake cycles in that sleep\n", cycles);
+		if (period || guard_armed)
 			disarm();
 		fired = false;
+		guard_armed = false;
 		break;
 	}
 	return NOTIFY_OK;
@@ -210,7 +259,12 @@ static int __init wt_init(void)
 	if (ret)
 		goto unws;
 	register_pm_notifier(&pm_nb);
-	pr_info("n1x_wake_timer: ready, irq %d (GSI %u)\n", irq, FRAME_GSI(frame));
+	ret = register_kprobe(&kp);
+	kp_ok = !ret;
+	if (ret)
+		pr_warn("n1x_wake_timer: no kprobe on timekeeping_resume (%d): s2idle guard off\n", ret);
+	pr_info("n1x_wake_timer: ready, irq %d (GSI %u), s2idle guard %s (%u cycles)\n",
+		irq, FRAME_GSI(frame), kp_ok ? "on" : "off", guard_cycles);
 	return 0;
 unws:
 	wakeup_source_unregister(ws);
@@ -221,6 +275,8 @@ unmap:
 
 static void __exit wt_exit(void)
 {
+	if (kp_ok)
+		unregister_kprobe(&kp);
 	unregister_pm_notifier(&pm_nb);
 	disarm();
 	free_irq(irq, &pm_nb);

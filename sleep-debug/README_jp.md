@@ -71,3 +71,7 @@ sudo ./uninstall.sh    # UEFI 変数も消す
   `n1x-sleep-log` は、これを `s2idle-entries:` の行に出します。
 - 1 つの CPU で 20 回を超えたスリープについては、`n1x-sleep-log` がその CPU の割り込み、タイマー、IPI の記録を
   `/var/log/n1x-sleep-wake-trace.txt` に保存します(ftrace のインスタンス `n1xsleep`)。
+- `n1x-sleep-log` は、スリープの前後で SPM SYSRAM のページ(0x12F000 と 0x130000。ファームウェアのスリープ情報)
+  も保存します。何度も起きたスリープの分は `/var/lib/n1x-sleep-spm/` に残し(`<時刻>-cycled-<回数>-{pre,post}.bin`、
+  新しい 40 件)、そうでなかった最後のスリープの分(`last-normal-{pre,post}.bin`)と比べられるようにします。
+  wake-timer のガードを入れると、起き続けるスリープは約 1 分で終わるので、wake trace にはその最初の部分が残ります。

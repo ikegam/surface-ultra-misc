@@ -17,6 +17,10 @@ bat=/sys/class/power_supply/BAT1
 now() { date '+%F %T'; }
 # DVFSRC enable flag in SPM SYSRAM (0x12FC00); power_wrap writes 1 at probe, tests set 0
 dvfsrc() { python3 -I -c 'import mmap,os,struct;f=os.open("/dev/mem",os.O_RDONLY|os.O_SYNC);m=mmap.mmap(f,4096,mmap.MAP_SHARED,mmap.PROT_READ,offset=0x12F000);print(struct.unpack_from("<I",m,0xC00)[0])' 2>/dev/null; }
+# SPM SYSRAM pages 0x12F000 and 0x130000 (firmware sleep telemetry), raw, for comparing a sleep
+# that cycled with one that did not (the 12-01 cycling showed a wake reason word there)
+spmsnap() { python3 -I -c 'import mmap,os,sys;f=os.open("/dev/mem",os.O_RDONLY|os.O_SYNC);open(sys.argv[1],"wb").write(b"".join(mmap.mmap(f,4096,mmap.MAP_SHARED,mmap.PROT_READ,offset=o)[:] for o in (0x12F000,0x130000)))' "$1" 2>/dev/null; }
+spmdir=/var/lib/n1x-sleep-spm
 # wakeup sources: name event_count wakeup_count
 wsnap() { for w in /sys/class/wakeup/wakeup*; do echo "$(cat "$w/name") $(cat "$w/event_count") $(cat "$w/wakeup_count")"; done 2>/dev/null; }
 # s2idle entries per CPU, summed over the idle states
@@ -73,6 +77,7 @@ pre)
 	wsnap > /run/n1x-sleep-ws-pre
 	s2snap > /run/n1x-sleep-s2-pre
 	cat /proc/interrupts > /run/n1x-sleep-irq-pre
+	spmsnap /run/n1x-sleep-spm-pre.bin
 	trace_start
 	;;
 post)
@@ -131,6 +136,20 @@ post)
 		echo "wake-trace: $n cycles, saved to $wtrace" >> "$log"
 	fi
 	[ -d $TR ] && { echo nop > $TR/current_tracer; echo > $TR/trace; } 2>/dev/null
+	# SPM snapshots: kept for every sleep that cycled, and for the last one that did not
+	if spmsnap /run/n1x-sleep-spm-post.bin && [ -s /run/n1x-sleep-spm-pre.bin ]; then
+		mkdir -p $spmdir
+		if [ "$n" -gt 20 ]; then
+			tag=$(date '+%Y%m%d-%H%M%S')-cycled-$n
+			echo "spm: SYSRAM before/after saved as $spmdir/$tag-{pre,post}.bin" >> "$log"
+		else
+			tag=last-normal
+		fi
+		cp /run/n1x-sleep-spm-pre.bin $spmdir/$tag-pre.bin
+		cp /run/n1x-sleep-spm-post.bin $spmdir/$tag-post.bin
+		ls -t $spmdir/*-cycled-*-pre.bin 2>/dev/null | tail -n +41 | sed 's/-pre\.bin$//' |
+			while read -r f; do rm -f "$f-pre.bin" "$f-post.bin"; done
+	fi
 	echo "--- post $2 $(now) uptime=$(up) wakeup_irq=$(journalctl -k -b --no-pager -q -n 200 2>/dev/null | grep -o 'wakeup from IRQ [0-9]*' | tail -1 | awk '{print $4}') hw_sleep=$(cat /sys/power/suspend_stats/last_hw_sleep 2>/dev/null)us" >> "$log"
 	sync -f "$log"
 	;;

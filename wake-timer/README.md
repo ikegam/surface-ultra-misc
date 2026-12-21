@@ -38,6 +38,12 @@ the same block, frames and interrupts as the Yoga.
   the amps were still reloading their DSP firmware hung the machine once.) It stays awake if the lid changed state
   in the meantime.
 - Each timer wake adds a `wake-timer:` line to `/var/log/n1x-sleep.log`.
+- **s2idle guard** (added here, not in the Yoga module): some sleeps never settle. The SoC leaves its deepest state
+  every ~0.5 s on its own and Linux goes straight back, for the whole sleep: about 15 W, hot in a bag (2026-12-17 and
+  12-21, an hour each, on AC and on battery; cause unknown). A kprobe on `timekeeping_resume()`, which runs once per
+  such cycle, counts them; after `guard_cycles` (120, about a minute) the module fires the timer at once, so the
+  sleep ends like a timer wake and the hook suspends again. The kernel log gets `s2idle guard: N wake cycles in T s`,
+  and the hook writes the cycle count of every sleep (`s2idle cycles in that sleep:`) to the log.
 
 With the lid open, the screen comes on for that time.
 
@@ -46,9 +52,11 @@ With the lid open, the screen comes on for that time.
 ```sh
 sudo ./install.sh          # period 7200 s
 sudo ./wake-test.sh        # fires once awake, then suspends and wakes after 120 s
+sudo ./guard-test.sh       # s2idle guard: a suspend that ends by itself at the first cycle
 ```
 
 `sudo ./install.sh 0` loads the module without periodic wakes. `sudo ./uninstall.sh` removes everything.
 
 Parameters in `/sys/module/n1x_wake_timer/parameters/`: `period` (seconds, armed at every suspend), `seconds` (write
-N to fire once in N s, 0 to cancel), `fires` (timer wakes so far).
+N to fire once in N s, 0 to cancel), `fires` (timer wakes so far), `guard_cycles` (0 = guard off), `guard_fires`
+(guard wakes so far), `last_cycles` (s2idle cycles of the last suspend).

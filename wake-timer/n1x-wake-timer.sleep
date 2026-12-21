@@ -5,6 +5,7 @@
 # Based on n1x-wake-timer.sleep from https://github.com/amurgola/yoga-9-16n1x11-linux.
 P=/sys/module/n1x_wake_timer/parameters
 S=/run/n1x-wake-timer.fires
+G=/run/n1x-wake-timer.guard
 L=/var/log/n1x-sleep.log
 [ -r $P/fires ] || exit 0
 lid() { awk '{print $2; exit}' /proc/acpi/button/lid/*/state 2>/dev/null; }
@@ -12,11 +13,18 @@ note() { echo "wake-timer: $(date '+%F %T') $*" >> $L; }
 case "$1" in
 pre)
 	cat $P/fires > $S
+	cat $P/guard_fires > $G 2>/dev/null
 	;;
 post)
+	[ -r $P/last_cycles ] && note "s2idle cycles in that sleep: $(cat $P/last_cycles)"
 	[ "$(cat $P/fires)" != "$(cat $S 2>/dev/null)" ] || exit 0
 	if [ -e /run/n1x-wake-timer.stay-awake ]; then
 		note "timer wake #$(cat $P/fires), staying awake (test)"
+		exit 0
+	fi
+	if [ -r $P/guard_fires ] && [ "$(cat $P/guard_fires)" != "$(cat $G 2>/dev/null)" ]; then
+		note "s2idle guard wake #$(cat $P/guard_fires): the sleep kept leaving the deepest state; suspending again"
+		systemd-run --quiet --on-active=15 --timer-property=AccuracySec=1s "$0" resuspend "$(lid)"
 		exit 0
 	fi
 	note "timer wake #$(cat $P/fires), back to sleep once the speaker amps are quiet (15 s at least)"

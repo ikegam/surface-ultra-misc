@@ -51,6 +51,14 @@ Linux はそれなしで鳴らしている。カーネルの `rt1320-sdw` には
   - モジュールオプション `silence_detect`(-1 = プリセットのまま(オン)、0 = オフ、1 = オン。すぐ反映)。アンプの
     無音検出がオンだと、デジタル無音が約 15 秒続いたあと、片方のアンプがもう片方より約 2.5 秒遅れて鳴り出した。
     `install.sh` は `/etc/modprobe.d/n1x-rt1320-silence.conf` で `silence_detect=0` にする。
+  - モジュールオプション `acpi_init`(実験用、初期値はオフ。アンプの最初の初期化で読む)。ドライバの初期化プリ
+    セットの代わりに、ACPI の SDCA 初期化テーブル(`mipi-sdca-function-initialization-table`、アンプ 1 台あたり
+    3680 個の書き込み)を書く。順序は、上流の for-next ドライバが MSI Stealth 16 AI+ で使うものと同じ(ソフト
+    リセット、MCU の準備完了を待つ、DSP パラメータ領域(`0x1000xxxx`)は PS0 で書く、最後に PS3)。アンプは
+    Windows が確かめる状態(`0xc5d1` = 0x85、`0xd486` = 0x43)になり DSP も動くが、このマシンでは左右の
+    スピーカーから交互にジッジッと音がする(2026-11-15 と 2026-12-16)ので、オフのままにしている。
+    `acpi_init_keep_dd08`(初期値はオン)は `0xdd08`〜`0xdd0b` をテーブルから外す。これではジッジッは止まらな
+    かった。
 - `surface-ultra-amp-sleep`(systemd-sleep フック、`/usr/lib/systemd/system-sleep/` に入る)は、Windows が
   `CNT0._PS3` でやるように、s2idle の間アンプの電源を切る。Linux はこれを呼ばないので、アンプはスリープ中も給電
   されたままで、DSP が壊れた状態で戻ることがあった。スリープ前に PipeWire を止め、カードを外し、アンプのドライバを

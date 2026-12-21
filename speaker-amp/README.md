@@ -52,6 +52,13 @@ This directory builds them **from your own Windows install** and changes the dri
   - module option `silence_detect` (-1 = preset, on; 0 = off; 1 = on; applies at once). With the amps' silence
     detection on, after ~15 s of digital silence one amp came back ~2.5 s after the other. `install.sh` sets
     `silence_detect=0` in `/etc/modprobe.d/n1x-rt1320-silence.conf`.
+  - module option `acpi_init` (experimental, off by default; read at the amp's first init): writes the ACPI SDCA
+    initialization table (`mipi-sdca-function-initialization-table`, 3680 writes per amp) instead of the driver's
+    init preset, in the order upstream's for-next driver uses for the MSI Stealth 16 AI+: soft reset, wait for the
+    MCU, write the DSP parameter area (`0x1000xxxx`) in PS0, then PS3. The amps end in the state Windows checks
+    (`0xc5d1` = 0x85, `0xd486` = 0x43) and the DSP starts, but on this machine the left and right speakers then tick
+    in turn (2026-11-15 and 2026-12-16), so it stays off. `acpi_init_keep_dd08` (default on) leaves
+    `0xdd08`-`0xdd0b` out of the table; that did not stop the ticking.
 - `surface-ultra-amp-sleep` (systemd-sleep hook, installed to `/usr/lib/systemd/system-sleep/`) powers the amps
   off for s2idle, as Windows does with `CNT0._PS3`. Linux never runs it, so the amps stayed powered through sleep
   and the DSP could come back broken. Before sleep it stops PipeWire, unbinds the card, unloads the amp driver and

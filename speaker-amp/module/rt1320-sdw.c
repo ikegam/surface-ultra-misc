@@ -22,6 +22,8 @@
 #include <sound/initval.h>
 #include <sound/tlv.h>
 #include <sound/sdw.h>
+#include <sound/sdca.h>
+#include <sound/sdca_function.h>
 #include "rt1320-sdw.h"
 #include "rt-sdw-common.h"
 
@@ -2966,6 +2968,123 @@ static const struct kernel_param_ops silence_detect_ops = {
 module_param_cb(silence_detect, &silence_detect_ops, &silence_detect, 0644);
 MODULE_PARM_DESC(silence_detect, "Amp silence detection: -1 = preset default, 0 = off, 1 = on (applies at once)");
 
+/*
+ * Opt-in: initialise the amp from the ACPI SDCA function initialization table
+ * (what Windows applies), with the sequence upstream uses for it (sound for-next,
+ * "rt1320_write_acpi_init_table"): soft reset on the first init, wait for the MCU
+ * after it is released (0xd486 bit 7 clear), hold PS0 while the 0x1000xxxx
+ * DSP-parameter writes run, then back to PS3. Falls back to the generic preset.
+ * Set before an amp power cycle (it acts at the first hw init).
+ */
+static bool acpi_init;
+module_param(acpi_init, bool, 0644);
+MODULE_PARM_DESC(acpi_init, "Initialise RT1320 VC amps from the ACPI SDCA init table (upstream sequence)");
+
+/*
+ * 0xdd08-0xdd0b differ between the two amps' ACPI tables (the generic preset
+ * writes ff 0d ff 0d to both). With the table's values the amps buzz and click
+ * left/right alternately (2026-11-15 and 2026-12-16), so keep the preset's.
+ */
+static bool acpi_init_keep_dd08 = true;
+module_param(acpi_init_keep_dd08, bool, 0644);
+MODULE_PARM_DESC(acpi_init_keep_dd08, "With acpi_init, keep the preset's 0xdd08-0xdd0b instead of the table's");
+
+#define RT1320_SDCA_INIT_TABLE "mipi-sdca-function-initialization-table"
+
+struct rt1320_init_write {
+	__le32 addr;
+	u8 val;
+} __packed;
+
+static void rt1320_soft_reset(struct rt1320_sdw_priv *rt1320)
+{
+	int ret = sdw_write_no_pm(rt1320->sdw_slave, 0xc000, 0x03);
+
+	if (ret < 0)
+		dev_warn(&rt1320->sdw_slave->dev, "acpi init: soft reset failed: %d\n", ret);
+	msleep(20);
+}
+
+static int rt1320_write_acpi_init_table(struct rt1320_sdw_priv *rt1320)
+{
+	struct sdw_slave *slave = rt1320->sdw_slave;
+	struct device *dev = &slave->dev;
+	const unsigned int pde23 = SDW_SDCA_CTL(FUNC_NUM_AMP, RT1320_SDCA_ENT_PDE23,
+						RT1320_SDCA_CTL_REQ_POWER_STATE, 0);
+	struct fwnode_handle *node = NULL;
+	struct rt1320_init_write *tbl;
+	bool mcu_released = false, ps0 = false;
+	unsigned int addr, val, retry, tmp = 0, c5c3 = 0, c5c8 = 0, c5d1 = 0, d486 = 0;
+	int i, n, size, ret, failed = 0;
+
+	for (i = 0; i < slave->sdca_data.num_functions; i++) {
+		if (slave->sdca_data.function[i].type == SDCA_FUNCTION_TYPE_SMART_AMP) {
+			node = slave->sdca_data.function[i].node;
+			break;
+		}
+	}
+	if (!node)
+		return -ENODEV;
+
+	size = fwnode_property_count_u8(node, RT1320_SDCA_INIT_TABLE);
+	if (size <= 0)
+		return size ? size : -ENOENT;
+	if (size % sizeof(*tbl))
+		return -EINVAL;
+	tbl = kmalloc(size, GFP_KERNEL);
+	if (!tbl)
+		return -ENOMEM;
+	ret = fwnode_property_read_u8_array(node, RT1320_SDCA_INIT_TABLE, (u8 *)tbl, size);
+	if (ret) {
+		kfree(tbl);
+		return ret;
+	}
+	n = size / sizeof(*tbl);
+
+	for (i = 0; i < n; i++) {
+		addr = le32_to_cpu(tbl[i].addr);
+		val = tbl[i].val;
+
+		if (mcu_released && !ps0 && addr >= 0x10000000 && addr < 0x20000000) {
+			for (retry = 200; retry; retry--) {
+				regmap_read(rt1320->regmap, RT1320_KR0_INT_READY, &tmp);
+				if (tmp == 0x1f)
+					break;
+				usleep_range(1000, 1500);
+			}
+			if (!retry)
+				dev_warn(dev, "acpi init: MCU is NOT ready (0x%x)\n", tmp);
+			regmap_write(rt1320->regmap, pde23, 0x00);
+			rt1320_pde_transition_delay(rt1320, FUNC_NUM_AMP, RT1320_SDCA_ENT_PDE23, 0x00);
+			ps0 = true;
+		}
+
+		if (addr >= 0xdd08 && addr <= 0xdd0b) {
+			dev_info(dev, "acpi init: table %#x=%02x%s\n", addr, val,
+				 acpi_init_keep_dd08 ? " (skipped, preset value kept)" : "");
+			if (acpi_init_keep_dd08)
+				continue;
+		}
+		if (regmap_write(rt1320->regmap, addr, val))
+			failed++;
+
+		if (addr == 0xd486 && !(val & 0x80))
+			mcu_released = true;
+	}
+	kfree(tbl);
+
+	regmap_write(rt1320->regmap, pde23, 0x03);
+	rt1320_pde_transition_delay(rt1320, FUNC_NUM_AMP, RT1320_SDCA_ENT_PDE23, 0x03);
+
+	regmap_read(rt1320->regmap, 0xc5c3, &c5c3);
+	regmap_read(rt1320->regmap, 0xc5c8, &c5c8);
+	regmap_read(rt1320->regmap, 0xc5d1, &c5d1);
+	regmap_read(rt1320->regmap, 0xd486, &d486);
+	dev_info(dev, "acpi init: %d writes (%d failed), mcu %s, ps0 %d, c5c3=%02x c5c8=%02x c5d1=%02x d486=%02x\n",
+		 n, failed, mcu_released ? "released" : "held", ps0, c5c3, c5c8, c5d1, d486);
+	return 0;
+}
+
 static int rt1320_io_init(struct device *dev, struct sdw_slave *slave)
 {
 	struct rt1320_sdw_priv *rt1320 = dev_get_drvdata(dev);
@@ -3021,6 +3140,12 @@ static int rt1320_io_init(struct device *dev, struct sdw_slave *slave)
 
 	/* initialization write */
 	if ((amp_func_status & FUNCTION_NEEDS_INITIALIZATION) || !rt1320->first_hw_init) {
+		/* upstream resets the amp before applying the ACPI table on the first init */
+		if (acpi_init && !rt1320->first_hw_init && rt1320->dev_id == RT1320_DEV_ID &&
+		    rt1320->version_id >= RT1320_VC) {
+			dev_info(dev, "acpi init: soft reset before the ACPI init table\n");
+			rt1320_soft_reset(rt1320);
+		}
 		if (rt1320->dev_id == RT1320_DEV_ID && win_start) {
 			/*
 			 * The preset rewrites the DSP clock (0xc081) and the DSP
@@ -3044,7 +3169,7 @@ static int rt1320_io_init(struct device *dev, struct sdw_slave *slave)
 		case RT1320_DEV_ID:
 			if (rt1320->version_id < RT1320_VC)
 				rt1320_vab_preset(rt1320);
-			else
+			else if (!acpi_init || rt1320_write_acpi_init_table(rt1320))
 				rt1320_vc_preset(rt1320);
 			break;
 		case RT1321_DEV_ID:

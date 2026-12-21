@@ -1,0 +1,47 @@
+--- a/mediatek/mtk-sdw-core.c
++++ b/mediatek/mtk-sdw-core.c
+@@ -261,6 +261,19 @@
+ 	return !!val;
+ }
+ 
++/*
++ * Surface Laptop Ultra: ACPI gives a single 6.144 MHz clock and a 48x2
++ * frame, so only one column carries audio (6.144 Mb/s). A 48 kHz 24-bit
++ * stereo stream takes 2.304 Mb/s, so speakers + headphones + microphone
++ * (6.912 Mb/s) do not fit and the third stream fails to prepare. With more
++ * columns at the same clock the frame rate drops (48x4 -> 64 kHz) and the
++ * bus carries (cols - 1) / cols of the bit rate (48x4: 9.216 Mb/s).
++ */
++static unsigned int frame_cols;
++module_param(frame_cols, uint, 0644);
++MODULE_PARM_DESC(frame_cols,
++		 "Frame columns instead of the ACPI value (2, 4, 6, 8...; 0 = ACPI), read at probe");
++
+ static int mtk_sdw_read_prop(struct sdw_bus *bus)
+ {
+ 	struct sdw_master_prop *prop = &bus->prop;
+@@ -356,6 +369,24 @@
+ 	if (!prop->default_col)
+ 		prop->default_col = SDW_DEFAULT_FRAME_SHAPE_COL;
+ 
++	if (frame_cols && frame_cols != prop->default_col) {
++		u32 rate = prop->default_frame_rate * prop->default_col / frame_cols;
++
++		if (sdw_find_col_index(frame_cols) < 0 || frame_cols < 2 ||
++		    rate % SDW_GSYNC_HZ) {
++			dev_warn(bus->dev, "[%u] frame_cols=%u not usable, keeping %ux%u\n",
++				 bus->link_id, frame_cols, prop->default_row,
++				 prop->default_col);
++		} else {
++			dev_info(bus->dev, "[%u] frame %ux%u @ %u Hz -> %ux%u @ %u Hz (frame_cols)\n",
++				 bus->link_id, prop->default_row, prop->default_col,
++				 prop->default_frame_rate, prop->default_row,
++				 frame_cols, rate);
++			prop->default_col = frame_cols;
++			prop->default_frame_rate = rate;
++		}
++	}
++
+ 	return 0;
+ }
+ 

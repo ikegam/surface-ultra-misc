@@ -32,6 +32,7 @@ Start there; the pieces below assume that setup.
 | [`audio-jack/`](audio-jack/) | headphone jack detection | independent (upstream Realtek driver) |
 | [`speaker-amp/`](speaker-amp/) | speakers: run the amps' DSP firmware and tuning from Windows | independent; works with their audio setup (UCM profile, `n1x-sdw-settle`) |
 | [`speaker-tuning/`](speaker-tuning/) | speakers: bass enhancer and limiter as a PipeWire filter (optional) | independent |
+| [`sdw-frame/`](sdw-frame/) | speakers, headphones and microphone at the same time (wider SoundWire frame) | **a patch to their `n1x-surface-audio`** (`soundwire-mtk`; the source is not copied here) |
 | [`gpu-power/`](gpu-power/) | notes and probes on NVIDIA power management (nvidia-powerd, RATED_TDP) | independent |
 
 ## Kernel updates

@@ -120,8 +120,8 @@ if [ -r $log ]; then
 fi
 
 sec "Kernel errors this boot"
-known='UFW|Failed to inhibit|already in progress|Spontaneous FW reset|AUX read failed|incomplete report|control bus clash|arm-smmu-v3|Illegal GSI2|Unknown device ID 0|failed to update battery state|BSS entry in scan results|BPT callbacks|BRA message|invrs_load|process_fw_param|fw_param_protocol|Failed to get value: 6100000|Parity error|driver name too long|stuck in PS0|Flip event timeout|gkr-pam|dbus-broker-launch|avdtp|bluetoothd'
-e=$(boot_log -p err | grep -vE "$known" | grep -v '^-- ')
+known='UFW|Not find device config data|No MSC devices found|Failed to inhibit|already in progress|Spontaneous FW reset|AUX read failed|incomplete report|control bus clash|arm-smmu-v3|Illegal GSI2|Unknown device ID 0|failed to update battery state|BSS entry in scan results|BPT callbacks|BRA message|invrs_load|process_fw_param|fw_param_protocol|Failed to get value: 6100000|Parity error|driver name too long|stuck in PS0|Flip event timeout|gkr-pam|dbus-broker-launch|avdtp|bluetoothd'
+e=$(boot_log -p err | grep -vE "$known" | grep -vE '^-- |: *$')
 ne=$(printf '%s' "$e" | grep -c .)
 [ "$ne" = 0 ] && ok "no unexpected errors (known noise filtered)" || { wn "$ne unexpected error lines"; printf '%s\n' "$e" | tail -5 | cut -c1-150 | sed 's/^/        /'; }
 

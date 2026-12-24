@@ -34,6 +34,7 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`speaker-tuning/`](speaker-tuning/) | スピーカー: 低音強調とリミッタの PipeWire フィルタ(任意) | 独立 |
 | [`sdw-frame/`](sdw-frame/) | スピーカー、ヘッドホン、マイクを同時に使う(SoundWire のフレームを広げる) | **teo さんの `n1x-surface-audio` へのパッチ**(`soundwire-mtk`。ソースはコピーしていない) |
 | [`gpu-power/`](gpu-power/) | NVIDIA の電力管理(nvidia-powerd、RATED_TDP)の調査メモと診断ツール | 独立 |
+| [`health-check/`](health-check/) | `n1x-check`:Surface 特有の部分(モジュール、オーディオ、カメラ、スリープ、センサー)を1つのコマンドで確かめる | 独立 |
 
 ## カーネルの更新
 

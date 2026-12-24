@@ -34,6 +34,7 @@ Start there; the pieces below assume that setup.
 | [`speaker-tuning/`](speaker-tuning/) | speakers: bass enhancer and limiter as a PipeWire filter (optional) | independent |
 | [`sdw-frame/`](sdw-frame/) | speakers, headphones and microphone at the same time (wider SoundWire frame) | **a patch to their `n1x-surface-audio`** (`soundwire-mtk`; the source is not copied here) |
 | [`gpu-power/`](gpu-power/) | notes and probes on NVIDIA power management (nvidia-powerd, RATED_TDP) | independent |
+| [`health-check/`](health-check/) | `n1x-check`: one command that checks the Surface-specific parts (modules, audio, cameras, sleep, sensors) | independent |
 
 ## Kernel updates
 

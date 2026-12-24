@@ -1,0 +1,129 @@
+#!/bin/bash
+# n1x-check: health check for the Surface Laptop Ultra (N1X) on Omarchy.
+# Runs as a normal user (no sudo) and prints PASS / WARN / FAIL per item.
+# usage: n1x-check [-v]     -v also prints the details of each check
+set -u
+verbose=0; [ "${1:-}" = -v ] && verbose=1
+MISC="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+pass=0 warn=0 fail=0
+if [ -t 1 ]; then G=$'\e[32m' Y=$'\e[33m' R=$'\e[31m' B=$'\e[1m' N=$'\e[0m'; else G= Y= R= B= N=; fi
+
+ok()   { pass=$((pass+1)); printf "  ${G}PASS${N}  %s\n" "$*"; }
+wn()   { warn=$((warn+1)); printf "  ${Y}WARN${N}  %s\n" "$*"; }
+ng()   { fail=$((fail+1)); printf "  ${R}FAIL${N}  %s\n" "$*"; }
+info() { [ $verbose = 1 ] && printf "        %s\n" "$*"; return 0; }
+sec()  { printf "\n${B}%s${N}\n" "$*"; }
+mod()  { [ -d "/sys/module/$1" ]; }
+boot_log() { journalctl -b --no-pager -q "$@" 2>/dev/null; }
+
+sec "System"
+k=$(uname -r); ok "kernel $k, up $(uptime -p | sed 's/^up //')"
+info "UEFI $(cat /sys/class/dmi/id/bios_version) ($(cat /sys/class/dmi/id/bios_date)), $(pacman -Q omarchy 2>/dev/null)"
+f=$(systemctl --failed --no-legend --plain | awk '{print $1}' | paste -sd' ')
+fu=$(systemctl --user --failed --no-legend --plain | awk '{print $1}' | paste -sd' ')
+[ -z "$f$fu" ] && ok "no failed services" || ng "failed services: $f $fu"
+grep -q '\[s2idle\]' /sys/power/mem_sleep && ok "suspend mode s2idle" || wn "suspend mode is not s2idle: $(cat /sys/power/mem_sleep)"
+
+sec "Out-of-tree modules (DKMS)"
+missing=$(dkms status 2>/dev/null | grep "$k" | grep -v ": installed" | cut -d, -f1 | paste -sd' ')
+n=$(dkms status 2>/dev/null | grep "$k" | grep -c ": installed")
+[ -z "$missing" ] && ok "$n DKMS packages installed for $k" || ng "not installed for $k: $missing"
+rebase=$(ls /var/lib/n1x-dkms-guard/*"$k"*.NEEDS-REBASE 2>/dev/null)
+[ -z "$rebase" ] && ok "no patched driver held back by n1x-dkms-guard" || ng "guard refused: $(basename -a $rebase | paste -sd' ')"
+# base stack (Omarchy kernel + the community setup) and the optional parts from this repo
+notloaded=
+for m in nvidia nvidia_drm n1x_spi_hid n1x_ssam_clients n1x_power_button n1x_carveout_memmap \
+	soundwire_mtk sdw_pad_drive snd_soc_rt721_sdca; do
+	mod $m || notloaded="$notloaded $m"; done
+[ -z "$notloaded" ] && ok "base modules loaded" || ng "not loaded:$notloaded"
+notloaded=
+for m in snd_soc_rt1320_sdw surface_ultra_cam surface_ccu_boot n1x_wake_timer n1x_sleep_trace n1x_ssam_uartclk; do
+	mod $m || notloaded="$notloaded $m"; done
+[ -z "$notloaded" ] && ok "optional modules loaded (speaker-amp, camera, wake-timer, sleep-debug)" || wn "optional modules not loaded:$notloaded"
+for m in snd_soc_rt1320_sdw soundwire_mtk surface_ultra_cam n1x_spi_hid; do
+	mod $m || continue
+	f=$(modinfo -n $m 2>/dev/null); case "$f" in */updates/dkms/*) ;; *) ng "$m is the stock module, not the DKMS one ($f)";; esac
+done
+
+sec "Display and GPU"
+if q=$(nvidia-smi --query-gpu=driver_version,pstate,power.draw,temperature.gpu --format=csv,noheader 2>/dev/null); then
+	ok "NVIDIA $q"
+else ng "nvidia-smi failed"; fi
+b=/sys/class/backlight/nvidia_0
+[ -r $b/brightness ] && ok "panel backlight $(cat $b/brightness)/$(cat $b/max_brightness)" || ng "no panel backlight device"
+fl=$(boot_log -k -g "Flip event timeout" | wc -l)
+[ "$fl" = 0 ] && ok "no NVIDIA flip timeouts this boot" || wn "$fl NVIDIA flip timeouts this boot"
+
+sec "Input and sensors"
+dev() { grep -q "N: Name=\"$1" /proc/bus/input/devices; }
+dev "MSHW0794:00 045E:0CC7 Keyboard" && ok "keyboard (spi-hid)" || ng "keyboard missing"
+dev "MSHW0734:00 04F3:3358 Touchpad" && ok "touchpad" || ng "touchpad missing"
+dev "MSHW0735:00" && ok "touchscreen" || wn "touchscreen missing"
+dev "Surface Laptop Ultra Power Button" && ok "power button" || ng "power button missing"
+dev "Lid Switch" && ok "lid switch" || ng "lid switch missing"
+als=$(for d in /sys/bus/iio/devices/iio:device*; do [ "$(cat $d/name 2>/dev/null)" = als ] && echo $d; done | head -1)
+[ -n "$als" ] && ok "ambient light sensor" || wn "ambient light sensor missing"
+[ -e /sys/class/leds/surface::kbd_backlight ] && ok "keyboard backlight" || wn "keyboard backlight missing"
+
+sec "Battery, fan, thermals"
+bat=/sys/class/power_supply/BAT1
+[ -r $bat/capacity ] && ok "battery $(cat $bat/capacity)% $(cat $bat/status), AC $(cat /sys/class/power_supply/ADP1/online 2>/dev/null)" || ng "no battery (SSAM)"
+fan=$(for h in /sys/class/hwmon/hwmon*; do [ "$(cat $h/name)" = surface_fan ] && cat $h/fan1_input; done)
+[ -n "$fan" ] && ok "fan ${fan} rpm" || ng "no fan sensor (SSAM)"
+if systemctl is-active -q n1x-thermald; then
+	t=$(python3 -c 'import json;d=json.load(open("/run/n1x-thermald/status.json"));print("%s, SoC %.1f W, skin %s C, level %s" % (d["profile"], d["soc_w"], d["skin"], d["level"]))' 2>/dev/null)
+	ok "n1x-thermald: ${t:-running}"
+else ng "n1x-thermald not running"; fi
+
+sec "Audio"
+st=$("$MISC/speaker-amp/status.sh" 2>/dev/null)
+on=$(printf '%s\n' "$st" | grep -c "DSP FW on, tuning on")
+if [ "$on" = 2 ]; then ok "both RT1320 amps: DSP FW and tuning on"
+elif pactl list short sink-inputs 2>/dev/null | grep -q .; then wn "amps not both on (DSP loads when playback stops): $(printf '%s' "$st" | paste -sd' ')"
+else wn "amps not both on: $(printf '%s' "$st" | paste -sd' ')"; fi
+info "$(printf '%s' "$st" | paste -sd'|')"
+fc=$(cat /sys/module/soundwire_mtk/parameters/frame_cols 2>/dev/null)
+[ "${fc:-0}" = 4 ] && ok "SoundWire frame 48x4 (speakers + headphones + mic at once)" || wn "SoundWire frame_cols=${fc:-unset} (only two streams at once)"
+pactl list short sinks 2>/dev/null | grep -q HiFi__Speaker__sink && ok "speaker sink" || ng "no speaker sink (card profile off?)"
+pactl list short sinks 2>/dev/null | grep -q surface_ultra_speaker && ok "speaker filter (bass + limiter)" || wn "speaker filter missing"
+pactl list short sources 2>/dev/null | grep -q HiFi__Mic__source && ok "internal microphone" || wn "no internal microphone source"
+p0=$(boot_log -g "stuck in PS0" | wc -l); [ "$p0" = 0 ] && ok "no amp stuck in PS0 this boot" || wn "$p0 amp stuck-in-PS0 events this boot (auto-recovered)"
+
+sec "Cameras"
+nv=$(ls /dev/video* 2>/dev/null | wc -l)
+[ "$nv" -ge 2 ] && ok "$nv video devices" || ng "video devices: $nv (expected 2)"
+w=$(wpctl status 2>/dev/null)
+for c in "Surface Front Camera" "Surface IR Camera"; do
+	printf '%s' "$w" | grep -q "$c" && ok "$c in PipeWire" || wn "$c not in PipeWire"; done
+info "surface-ultra-camera $(modinfo -F version surface_ultra_cam 2>/dev/null) $(dkms status surface-ultra-camera 2>/dev/null | cut -d, -f1)"
+
+sec "Network"
+nmcli -t -f TYPE,STATE dev 2>/dev/null | grep -q '^wifi:connected' && ok "Wi-Fi connected" || wn "Wi-Fi not connected"
+bluetoothctl show 2>/dev/null | grep -q "Powered: yes" && ok "Bluetooth on" || wn "Bluetooth off"
+
+sec "Sleep"
+for h in n1x-wake-timer n1x-sleep-log surface-ultra-lid-wakeup; do
+	[ -x /usr/lib/systemd/system-sleep/$h ] && ok "sleep hook $h" || wn "sleep hook missing or not executable: $h"; done
+# the amp hook (LDOs off in s2idle) is installed but off (chmod -x) since 11-24 on purpose
+h=/usr/lib/systemd/system-sleep/surface-ultra-amp-sleep
+if [ -x $h ]; then ok "amp sleep hook on (amps powered off in s2idle)"
+elif [ -e $h ]; then ok "amp sleep hook installed, off (chmod -x, the chosen setting)"
+else wn "amp sleep hook not installed"; fi
+p=/sys/module/n1x_wake_timer/parameters
+[ -r $p/guard_cycles ] && [ "$(cat $p/guard_cycles)" -gt 0 ] && ok "s2idle guard on ($(cat $p/guard_cycles) cycles, fired $(cat $p/guard_fires)x since load), periodic wake $(cat $p/period) s" || ng "s2idle guard off"
+log=/var/log/n1x-sleep.log
+if [ -r $log ]; then
+	last=$(awk '/^=== pre suspend/{t=$4" "$5} /^s2idle-cycles/{c=$2} END{print t, c}' $log)
+	ok "last sleep $last cycle(s)"
+	hot=$(awk -v since="$(date -d '-7 days' '+%F')" '/^=== pre suspend/{d=$4} /^s2idle-cycles/{if (d>=since && $2>20) n++} END{print n+0}' $log)
+	[ "$hot" = 0 ] && ok "no hot sleeps in 7 days" || wn "$hot sleep(s) kept leaving the deepest state in 7 days (see /var/lib/n1x-sleep-spm)"
+fi
+
+sec "Kernel errors this boot"
+known='UFW|Failed to inhibit|already in progress|Spontaneous FW reset|AUX read failed|incomplete report|control bus clash|arm-smmu-v3|Illegal GSI2|Unknown device ID 0|failed to update battery state|BSS entry in scan results|BPT callbacks|BRA message|invrs_load|process_fw_param|fw_param_protocol|Failed to get value: 6100000|Parity error|driver name too long|stuck in PS0|Flip event timeout|gkr-pam|dbus-broker-launch|avdtp|bluetoothd'
+e=$(boot_log -p err | grep -vE "$known" | grep -v '^-- ')
+ne=$(printf '%s' "$e" | grep -c .)
+[ "$ne" = 0 ] && ok "no unexpected errors (known noise filtered)" || { wn "$ne unexpected error lines"; printf '%s\n' "$e" | tail -5 | cut -c1-150 | sed 's/^/        /'; }
+
+printf "\n${B}%d PASS, %d WARN, %d FAIL${N}\n" $pass $warn $fail
+[ $fail = 0 ]

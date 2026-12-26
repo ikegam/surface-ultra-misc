@@ -44,7 +44,7 @@ D=$(pick 'd3_swc_aposvc_arm64.inf_arm64_*')
 install -m644 "$D/DAPOVR.dll" "$L/d/DAPOVR.dll"
 "$HERE/d/d_props.py" "$WIN/Windows/System32/config/SYSTEM" "$D/d-props.txt"
 
-echo "== D plugin (peload: runs the DLL natively, no Wine)"
+echo "== D plugin (peload: runs the DLL natively)"
 gcc -O2 -ffixed-x18 -fPIC -shared -Wall -Wno-unused-parameter -Wno-misleading-indentation \
 	-o "$L/d_apo.so" "$HERE/d/native/peload.c" "$HERE/d/native/d_apo.c" -lpthread
 
@@ -56,7 +56,7 @@ install -m644 "$HERE"/systemd/*.service "$HOME/.config/systemd/user/"
 old=$HOME/.config/pipewire/pipewire.conf.d/surface-ultra-speaker.conf
 [ -f "$old" ] && mv "$old" "$old.disabled-by-windows-audio" && echo "   (disabled the older speaker filter; it goes away at the next PipeWire restart)"
 systemctl --user daemon-reload
-# earlier versions ran D under Wine
+# remove the separate D service of older installs
 systemctl --user disable --now d-real.service 2>/dev/null || true
 rm -f "$HOME/.config/systemd/user/d-real.service" "$HOME/.local/bin/d-real" "$FC/30-d-real.conf"
 systemctl --user enable surface-apo.service surface-apo-volume.service >/dev/null

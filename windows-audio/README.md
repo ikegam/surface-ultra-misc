@@ -21,9 +21,8 @@ Windows runs before the amplifiers were missing:
    183 Windows imports Linux implementations, provides a TEB/PEB and TLS, keeps x18 for the TEB), and
    `d_apo.c` drives the DLL like the Windows audio engine does, through the APO COM interfaces, as a
    LADSPA plugin inside PipeWire. It gets the parameters Windows wrote to the registry for the speaker
-   endpoint (the profile last chosen in D Access). The output is bit-identical to running the DLL under
-   Wine. No licence or device check is bypassed: the DSP DLL has none, and the parameters are the genuine
-   ones from your machine.
+   endpoint (the profile last chosen in D Access). No licence or device check is bypassed: the DSP DLL
+   has none, and the parameters are the genuine ones from your machine.
 
 After both stages the treble matches the Windows recording, and the spaciousness of Windows is back.
 
@@ -68,7 +67,7 @@ level of the full-scale chain, and above that the DRC and limiter hold the peaks
 | `surface-apo/surface_apo.c` | LADSPA plugin: the Surface APO chain |
 | `surface-apo/surface_apo_tuning.py` | your `SurfaceAPO_*.json` + `SurfaceAPO.dll` → tuning file |
 | `surface-apo/offline-host.py` | run the plugin over a WAV (testing) |
-| `d/native/peload.c` | minimal ARM64 PE loader: runs the DLL natively (no Wine) |
+| `d/native/peload.c` | minimal ARM64 PE loader: runs the DLL natively |
 | `d/native/d_apo.c` | LADSPA plugin that drives `DAPOVR.dll` through the APO COM interfaces (`-DD_APO_TEST`: stdin/stdout test tool) |
 | `d/d_props.py` | D endpoint parameters from your `SYSTEM` registry hive |
 | `bin/surface-apo-volume` | volume follower; re-creates the chain after the card is rebuilt (amp power cycle, resume) |

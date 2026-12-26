@@ -1,6 +1,6 @@
 /*
  * d_apo: run your own DAPOVR.dll (D speaker processing, ARM64 Windows) inside
- * PipeWire as a LADSPA plugin, through peload (no Wine).
+ * PipeWire as a LADSPA plugin, through peload.
  *
  * It drives the DLL like the Windows audio engine does: DllGetClassObject -> CreateInstance ->
  * IAudioProcessingObject::Initialize(APOInitSystemEffects2 with the endpoint property stores)
@@ -245,7 +245,7 @@ static void clean(void *h) { free(h); }
 static const int pd[4] = { 0x9, 0x9, 0xa, 0xa };
 static const char *const pn[4] = { "In L", "In R", "Out L", "Out R" };
 static const struct { int h; float lo, hi; } ph[4];
-static const LDesc desc = { 0x5a7f02, "d_apo", 0, "D speaker APO (your DAPOVR.dll, no Wine)", "local", "local",
+static const LDesc desc = { 0x5a7f02, "d_apo", 0, "D speaker APO (your DAPOVR.dll)", "local", "local",
 	4, pd, pn, ph, NULL, inst, conn, NULL, run, NULL, NULL, NULL, clean };
 const LDesc *ladspa_descriptor(unsigned long i) { return i == 0 ? &desc : NULL; }
 #endif

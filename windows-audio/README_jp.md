@@ -22,9 +22,8 @@
    アドレスを直し、DLL が呼ぶ Windows の機能 183 個を Linux で用意し、TEB/PEB と TLS を作り、x18 を
    TEB 用に守ります。`d_apo.c` が、Windows のオーディオエンジンと同じく APO の COM インター
    フェースで DLL を動かす、PipeWire 用の LADSPA プラグインです。設定には、Windows がスピーカーのために
-   レジストリに書いた値(D Access で最後に選んだプロファイル)を渡します。出力は、Wine で動かした
-   ときとビット単位で同じです。ライセンスや機器の確認を回避するようなことはしていません(DSP の DLL
-   には確認自体がなく、設定値はあなたのマシンの本物です)。
+   レジストリに書いた値(D Access で最後に選んだプロファイル)を渡します。ライセンスや機器の確認を
+   回避するようなことはしていません(DSP の DLL には確認自体がなく、設定値はあなたのマシンの本物です)。
 
 2つの処理を入れると、高音は Windows の録音とほぼ同じになり、Windows の空間の広がりも戻ります。
 
@@ -70,7 +69,7 @@ sudo install -m644 omarchy/audio.json /usr/share/omarchy-platform/audio.json
 | `surface-apo/surface_apo.c` | LADSPA プラグイン:Surface APO の処理 |
 | `surface-apo/surface_apo_tuning.py` | あなたの `SurfaceAPO_*.json` と `SurfaceAPO.dll` → 設定ファイル |
 | `surface-apo/offline-host.py` | プラグインで WAV を処理する(テスト用) |
-| `d/native/peload.c` | 最小限の ARM64 PE ローダー:DLL をそのまま実行する(Wine なし) |
+| `d/native/peload.c` | 最小限の ARM64 PE ローダー:DLL をそのまま実行する |
 | `d/native/d_apo.c` | `DAPOVR.dll` を APO の COM インターフェースで動かす LADSPA プラグイン(`-DD_APO_TEST` で標準入出力のテストツール) |
 | `d/d_props.py` | `SYSTEM` レジストリハイブから、D の設定値を取り出す |
 | `bin/surface-apo-volume` | 音量の受け渡し。サウンドカードが作り直されたとき(アンプの電源の入れ直し、復帰)に処理も作り直す |

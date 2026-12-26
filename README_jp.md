@@ -11,7 +11,7 @@ Microsoft Surface Laptop Ultra(NVIDIA N1X SoC、arm64)を Linux で使うため�
 
 **[`windows-audio/`](windows-audio/) が、このリポジトリでいちばん大きなものです。** Windows のスピーカーの音を Linux で
 再現します。Microsoft の Surface APO の処理(EQ、音量に応じた補正、8帯域のコンプレッサー、帯域ごとのリミッター)を
-作り直したものと、あなたの D の DLL を、小さな PE ローダーで Wine なしにそのまま動かすもの(サラウンドとスピーカーバーチャライザー)
+作り直したものと、あなたの D の DLL を、小さな PE ローダーでそのまま動かすもの(サラウンドとスピーカーバーチャライザー)
 の組み合わせです。以前の Linux は、低音が約 15〜19 dB、高音が約 20 dB 足りませんでしたが、今は Windows の録音と
 ほぼ同じです。必要なものは、インストールのときに、あなたの Windows のパーティションから読み込みます。
 
@@ -38,7 +38,7 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`keyboard/`](keyboard/) | Caps Lock の遅れ、キー再マップでの連打 | 独立 |
 | [`wifi-powersave/`](wifi-powersave/) | バッテリー時だけ Wi-Fi の省電力 | 独立 |
 | [`audio-jack/`](audio-jack/) | ヘッドホンジャックの検出 | 独立(上流の Realtek ドライバ) |
-| [`windows-audio/`](windows-audio/) | **Windows のスピーカーの音:Surface APO の処理(作り直し)+ あなたの D の DLL を Wine なしで直接実行** | 独立 |
+| [`windows-audio/`](windows-audio/) | **Windows のスピーカーの音:Surface APO の処理(作り直し)+ あなたの D の DLL を直接実行** | 独立 |
 | [`speaker-amp/`](speaker-amp/) | スピーカー: Windows のアンプ DSP ファームとチューニングで鳴らす | 独立。teo さんの音声環境(UCM プロファイル、`n1x-sdw-settle`)と組み合わせて動く |
 | [`speaker-tuning/`](speaker-tuning/) | スピーカー: 低音強調とリミッタの PipeWire フィルタ(任意) | 独立 |
 | [`sdw-frame/`](sdw-frame/) | スピーカー、ヘッドホン、マイクを同時に使う(SoundWire のフレームを広げる) | **teo さんの `n1x-surface-audio` へのパッチ**(`soundwire-mtk`。ソースはコピーしていない) |

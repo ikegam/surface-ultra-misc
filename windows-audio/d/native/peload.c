@@ -1,5 +1,5 @@
 /*
- * peload: run an ARM64 Windows DLL inside an ARM64 Linux process, without Wine.
+ * peload: run an ARM64 Windows DLL inside an ARM64 Linux process.
  *
  * The DLL's machine code runs natively. This file maps the PE image, applies base relocations,
  * gives every import a Linux implementation (or a logging stub), provides a minimal TEB/PEB and

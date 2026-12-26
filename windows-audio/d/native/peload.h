@@ -1,4 +1,4 @@
-/* peload: a tiny loader for ARM64 Windows DLLs on ARM64 Linux (no Wine).
+/* peload: a tiny loader for ARM64 Windows DLLs on ARM64 Linux.
  * Everything that calls into, or is called from, Windows code must be built with -ffixed-x18. */
 #pragma once
 #include <stdint.h>

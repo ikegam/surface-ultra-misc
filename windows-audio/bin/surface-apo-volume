@@ -69,6 +69,10 @@ watchdog() {
 }
 watchdog &
 update
+# Only sink/server changes matter (volume, mute, default). Coalesce bursts: after an event,
+# drain whatever else arrives within 0.2 s, then update once.
 pactl subscribe 2>/dev/null | while read -r l; do
-	case "$l" in *"on sink "*|*"on server"*|*"on sink-input"*) update ;; esac
+	case "$l" in *"'change' on sink "*|*"on server"*) ;; *) continue ;; esac
+	while read -r -t 0.2 _; do :; done
+	update
 done

@@ -164,6 +164,8 @@ typedef struct {
 	Smooth mb[8];
 	State cr_bp[5][2][3], cr_pk[5][2][3]; Smooth cr[5]; float cr_w0c[5], cr_alpha[5];
 	float ol_buf[2][OL_MAX]; int ol_len, ol_pos; Smooth ol;
+	/* sliding-window peak over the lookahead buffer (monotonic queue of sample counters) */
+	uint32_t dq_t[OL_MAX]; float dq_v[OL_MAX]; int dq_h, dq_n; uint32_t ol_t;
 } Apo;
 
 static void xo_design(Apo *a)
@@ -205,7 +207,7 @@ static void act(LADSPA_Handle h)
 		a->cr_w0c[i] = cosf(w0); a->cr_alpha[i] = sinf(w0) * 0.5f * t->cr_bw[i] / t->cr_f0[i];
 	}
 	a->ol_len = (int)lroundf(t->ol_la * 1e-3f * a->fs); if (a->ol_len > OL_MAX) a->ol_len = OL_MAX; if (a->ol_len < 1) a->ol_len = 1;
-	a->ol_pos = 0;
+	a->ol_pos = 0; a->dq_h = a->dq_n = 0; a->ol_t = 0;
 	sm_init(&a->ol, a->fs, t->ol_att, t->ol_hold, t->ol_rel);
 }
 
@@ -283,11 +285,15 @@ static void run(LADSPA_Handle h, unsigned long n)
 		}
 		/* output limiter with lookahead */
 		a->ol_buf[0][a->ol_pos] = y[0]; a->ol_buf[1][a->ol_pos] = y[1];
-		float pk = 1.1921e-7f;
-		for (int j = 0; j < a->ol_len; j++) {
-			float m = fmaxf(fabsf(a->ol_buf[0][j]), fabsf(a->ol_buf[1][j]));
-			if (m > pk) pk = m;
+		/* peak of the last ol_len samples (the buffer), same result as scanning it */
+		{
+			float m = fmaxf(fabsf(y[0]), fabsf(y[1]));
+			uint32_t now = a->ol_t++;
+			while (a->dq_n && a->dq_v[(a->dq_h + a->dq_n - 1) % OL_MAX] <= m) a->dq_n--;
+			a->dq_t[(a->dq_h + a->dq_n) % OL_MAX] = now; a->dq_v[(a->dq_h + a->dq_n) % OL_MAX] = m; a->dq_n++;
+			while (now - a->dq_t[a->dq_h] >= (uint32_t)a->ol_len) { a->dq_h = (a->dq_h + 1) % OL_MAX; a->dq_n--; }
 		}
+		float pk = fmaxf(a->dq_v[a->dq_h], 1.1921e-7f);
 		sm_run(&a->ol, fminf(0.0f, -fast_db(pk)));
 		int rp = (a->ol_pos + 1) % a->ol_len; /* oldest sample = L-1 samples ago */
 		float gg = fast_exp_db(a->ol.g);

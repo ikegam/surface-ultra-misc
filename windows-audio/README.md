@@ -16,16 +16,19 @@ Windows runs before the amplifiers were missing:
    reproduced from the binary. The numbers are read from your own Windows install at install time.
 2. **D (D3)**, the stage before it. Here it does the surround decoding, the speaker
    virtualizer (the "space") and dialog enhancement.
-   **Not re-implemented: your own `DAPOVR.dll` runs as is**, under an aarch64 Wine build. A small host
-   (`d/dhost.c`) loads it the same way Windows' audio engine does, through the APO COM interfaces,
-   and hands it the parameters Windows wrote to the registry for the speaker endpoint (the profile last
-   chosen in D Access). No licence or device check is bypassed: the DSP DLL has none, and the
-   parameters are the genuine ones from your machine.
+   **Not re-implemented: your own `DAPOVR.dll` runs as is.** It is ARM64 code like this machine, so
+   it runs natively: `d/native/peload.c` is a small PE loader (maps and relocates the DLL, gives its
+   183 Windows imports Linux implementations, provides a TEB/PEB and TLS, keeps x18 for the TEB), and
+   `d_apo.c` drives the DLL like the Windows audio engine does, through the APO COM interfaces, as a
+   LADSPA plugin inside PipeWire. It gets the parameters Windows wrote to the registry for the speaker
+   endpoint (the profile last chosen in D Access). The output is bit-identical to running the DLL under
+   Wine. No licence or device check is bypassed: the DSP DLL has none, and the parameters are the genuine
+   ones from your machine.
 
 After both stages the treble matches the Windows recording, and the spaciousness of Windows is back.
 
 ```
-app -> "Speakers (Windows + D)" -> DAPOVR.dll (Wine) -> Surface APO chain -> amps (DSP) -> speakers
+app -> "Speakers (Windows + D)" -> DAPOVR.dll (peload) -> Surface APO chain -> amps (DSP) -> speakers
 app -> "Speakers (Windows, no D)" ----------------------> Surface APO chain -> amps (DSP) -> speakers
 ```
 
@@ -36,19 +39,18 @@ mounted, `install.sh` mounts it read-only for the conversion and unmounts it aga
 
 ## Install
 
-Needs `speaker-amp/` (amp DSP) and the Windows partition. Building Wine needs `clang`, `lld`, `flex` and
-`bison`; it takes a while and about 1.3 GB.
+Needs `speaker-amp/` (amp DSP), the Windows partition, `gcc` and `uv`. Both stages run in one PipeWire
+filter-chain process: about 7 % of one core while playing, about 40 MB of memory, about 3 MB on disk.
 
 ```
-sudo pacman -S lld            # if missing
 ./install.sh                  # or ./install.sh /path/to/windows/mount
-# optional, tidies the Omarchy audio menu (hides the internal tap and the bare speaker):
+# optional, tidies the Omarchy audio menu (hides the bare speaker while the chain runs):
 sudo mkdir -p /usr/share/omarchy-platform
 sudo install -m644 omarchy/audio.json /usr/share/omarchy-platform/audio.json
 ```
 
 Pick **Speakers (Windows + D)** for everyday use. **Speakers (Windows, no D)** gives a plainer
-sound with about 20–30 ms less latency, which helps for calls. If you change the D profile on Windows,
+sound with less latency (D reports 16 ms), which helps for calls. If you change the D profile on Windows,
 run `install.sh` again to pick it up.
 
 ## Volume
@@ -66,19 +68,19 @@ level of the full-scale chain, and above that the DRC and limiter hold the peaks
 | `surface-apo/surface_apo.c` | LADSPA plugin: the Surface APO chain |
 | `surface-apo/surface_apo_tuning.py` | your `SurfaceAPO_*.json` + `SurfaceAPO.dll` → tuning file |
 | `surface-apo/offline-host.py` | run the plugin over a WAV (testing) |
-| `d/dhost.c`, `audioeng.*` | Wine host for `DAPOVR.dll`; stub for the two `audioeng.dll` exports it imports |
+| `d/native/peload.c` | minimal ARM64 PE loader: runs the DLL natively (no Wine) |
+| `d/native/d_apo.c` | LADSPA plugin that drives `DAPOVR.dll` through the APO COM interfaces (`-DD_APO_TEST`: stdin/stdout test tool) |
 | `d/d_props.py` | D endpoint parameters from your `SYSTEM` registry hive |
-| `d/build-wine.sh` | minimal aarch64 Wine build |
-| `bin/d-real` | `pw-record` → dhost → `pw-play` pipeline |
 | `bin/surface-apo-volume` | volume follower; re-creates the chain after the card is rebuilt (amp power cycle, resume) |
-| `pipewire/`, `systemd/` | the two sinks, user services (`surface-apo`, `surface-apo-volume`, `d-real`) |
+| `pipewire/`, `systemd/` | the two sinks, user services (`surface-apo`, `surface-apo-volume`) |
 
-`uninstall.sh` removes the services and configs (Wine and the tuning stay in `~/.local` until you delete
-them).
+`uninstall.sh` removes the services and configs.
 
 ## Limits
 
 - Only the D profile last written on Windows is used. Switching profiles on Linux is not done yet.
-- Latency: D reports 16 ms, plus the pipe hops.
+- Latency: D reports 16 ms.
+- peload implements what this DLL uses; C++ exceptions inside the DLL are not supported (it aborts with a
+  message instead).
 - If a Windows update changes `SurfaceAPO.dll`, the Crystal design function may move;
   `surface_apo_tuning.py` refuses to run in that case instead of guessing.

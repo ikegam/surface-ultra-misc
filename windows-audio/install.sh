@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the Windows speaker sound: Surface APO chain (re-implemented) + real D (your DLL, Wine).
+# Install the Windows speaker sound: Surface APO chain (re-implemented) + real D (your DLL, run natively by peload).
 # usage: ./install.sh [/path/to/windows/mount]
 # Without an argument it uses a mounted Windows partition, or mounts it read-only (udisksctl) for
 # the conversion and unmounts it again.
@@ -44,27 +44,25 @@ D=$(pick 'd3_swc_aposvc_arm64.inf_arm64_*')
 install -m644 "$D/DAPOVR.dll" "$L/d/DAPOVR.dll"
 "$HERE/d/d_props.py" "$WIN/Windows/System32/config/SYSTEM" "$D/d-props.txt"
 
-echo "== Wine (aarch64)"
-if [ ! -x "$L/wine/bin/wine" ]; then
-	if [ -n "${WINE_DIR:-}" ] && [ -x "$WINE_DIR/bin/wine" ]; then ln -sfn "$WINE_DIR" "$L/wine"
-	else "$HERE/d/build-wine.sh" "$L/wine"; fi
-fi
-"$L/wine/bin/winegcc" -b aarch64-windows -o "$L/d/dhost.exe" "$HERE/d/dhost.c" -lole32 -loleaut32 -luuid -lpropsys
-"$L/wine/bin/winegcc" -b aarch64-windows -shared -o "$L/d/audioeng.dll" "$HERE/d/audioeng.c" "$HERE/d/audioeng.spec"
-[ -d "$D/wineprefix" ] || WINEPREFIX=$D/wineprefix WINEDEBUG=-all "$L/wine/bin/wineboot" -i >/dev/null 2>&1
+echo "== D plugin (peload: runs the DLL natively, no Wine)"
+gcc -O2 -ffixed-x18 -fPIC -shared -Wall -Wno-unused-parameter -Wno-misleading-indentation \
+	-o "$L/d_apo.so" "$HERE/d/native/peload.c" "$HERE/d/native/d_apo.c" -lpthread
 
 echo "== PipeWire chain, volume follower, services"
 for f in "$HERE"/pipewire/*.conf; do sed "s|@LIB@|$L|g" "$f" > "$FC/$(basename "$f")"; done
-install -m755 "$HERE/bin/surface-apo-volume" "$HERE/bin/d-real" "$HOME/.local/bin/"
+install -m755 "$HERE/bin/surface-apo-volume" "$HOME/.local/bin/"
 [ -f "$C/offset_db" ] || echo 18 > "$C/offset_db"
 install -m644 "$HERE"/systemd/*.service "$HOME/.config/systemd/user/"
 old=$HOME/.config/pipewire/pipewire.conf.d/surface-ultra-speaker.conf
 [ -f "$old" ] && mv "$old" "$old.disabled-by-windows-audio" && echo "   (disabled the older speaker filter; it goes away at the next PipeWire restart)"
 systemctl --user daemon-reload
-systemctl --user enable surface-apo.service surface-apo-volume.service d-real.service >/dev/null
+# earlier versions ran D under Wine
+systemctl --user disable --now d-real.service 2>/dev/null || true
+rm -f "$HOME/.config/systemd/user/d-real.service" "$HOME/.local/bin/d-real" "$FC/30-d-real.conf"
+systemctl --user enable surface-apo.service surface-apo-volume.service >/dev/null
 systemctl --user restart surface-apo.service; sleep 4
-systemctl --user start surface-apo-volume.service d-real.service; sleep 6
+systemctl --user start surface-apo-volume.service; sleep 4
 pactl set-default-sink d_real 2>/dev/null || true
-echo "done. Output: \"Speakers (Windows + D)\". To tidy the Omarchy audio menu (hide the internal"
-echo "tap and the bare speaker while the chain runs):"
+echo "done. Output: \"Speakers (Windows + D)\". To tidy the Omarchy audio menu (hide the bare"
+echo "speaker while the chain runs):"
 echo "  sudo mkdir -p /usr/share/omarchy-platform && sudo install -m644 $HERE/omarchy/audio.json /usr/share/omarchy-platform/audio.json"

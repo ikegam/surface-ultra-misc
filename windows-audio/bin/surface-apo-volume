@@ -4,9 +4,9 @@
 #
 # The volume keys (omarchy-audio-output-volume) move the sink that
 # omarchy-audio-output-sink resolves the default output to:
-#  - D sinks (approx and real) resolve to effect_input.surface_apo. Its own volume is not
-#    applied to the audio (capture.volumes), so it is applied here, at the start of the
-#    Surface chain (after D, as in the Windows EFX), plus OFFSET dB.
+#  - "Windows + D" (d_real) resolves to itself. Its own volume is not applied to the
+#    audio (capture.volumes), so it is applied here, at the start of the Surface stage
+#    (after D, as in the Windows EFX), plus OFFSET dB.
 #  - "Windows (D off)" resolves to the hardware sink, which applies the volume after the
 #    chain; here only OFFSET is added and the set follows the hardware volume.
 set -u
@@ -27,18 +27,18 @@ PREF=$HOME/.config/surface-apo/preferred-sink
 		/^[[:space:]]*$/ { if (sink == h && app == 1) print id; sink = "" }
 		END { if (sink == h && app == 1) print id }' | while read -r i; do pactl move-sink-input "$i" "$p" 2>/dev/null; done
   fi ) &
-node() { pw-cli ls Node 2>/dev/null | grep -B10 'node.name = "effect_input.surface_apo"' | grep -oP '^\s*id \K[0-9]+' | head -1; }
+# every node that runs the surface_apo plugin ("Windows, no D" and "Windows + D")
+nodes() { pw-cli ls Node 2>/dev/null | awk '/^\s*id [0-9]+,/{id=$2; sub(",","",id)} /node.name = "(effect_input.surface_apo|d_real)"/{print id}'; }
 voldb() {
 	[ "$(LC_ALL=C pactl get-sink-mute "$1" 2>/dev/null)" = "Mute: yes" ] && { echo -144; return; }
 	LC_ALL=C pactl get-sink-volume "$1" 2>/dev/null | grep -oP '/\s*\K-?(inf|[0-9.]+)(?= dB)' | head -1 | sed 's/^-inf$/-144/'
 }
 last=
 update() {
-	local def ctl db pre vol id
+	local def ctl db pre vol ids id
 	def=$(pactl get-default-sink 2>/dev/null)
 	case "$def" in effect_input.surface_apo|effect_input.D_*|d_real) ;; *) return ;; esac
 	[ "$(cat "$PREF" 2>/dev/null)" = "$def" ] || echo "$def" > "$PREF"
-	pactl get-sink-volume d_tap 2>/dev/null | grep -q ' 100% ' || pactl set-sink-volume d_tap 100% 2>/dev/null
 	ctl=$(omarchy-audio-output-sink 2>/dev/null)
 	db=$(voldb "$ctl"); [ -n "$db" ] || return
 	if [ "$ctl" = "$HW" ]; then
@@ -48,9 +48,12 @@ update() {
 		pactl get-sink-volume $HW 2>/dev/null | grep -q ' 100% ' || pactl set-sink-volume $HW 100% 2>/dev/null
 	fi
 	vol=$(awk -v d="$db" -v o="$OFFSET" 'BEGIN { printf "%.2f", (d <= -144) ? -144 : d + o }')
-	id=$(node); [ -n "$id" ] || return
-	[ "$id:$vol:$pre" = "$last" ] && return
-	pw-cli s "$id" Props "{ params = [ \"apo:volume_db\" $vol \"apo:pre_gain_db\" $pre ] }" >/dev/null 2>&1 && last=$id:$vol:$pre
+	ids=$(nodes | tr '\n' ' '); [ -n "$ids" ] || return
+	[ "$ids:$vol:$pre" = "$last" ] && return
+	for id in $ids; do
+		pw-cli s "$id" Props "{ params = [ \"apo:volume_db\" $vol \"apo:pre_gain_db\" $pre ] }" >/dev/null 2>&1
+	done
+	last=$ids:$vol:$pre
 }
 # The chain's filter-chain module goes away when the speaker card is rebuilt (amp power
 # cycle, resume). Bring it back.
@@ -62,7 +65,7 @@ watchdog() {
 			pactl list short sinks 2>/dev/null | grep -q 'effect_input.surface_apo' && continue
 			def=$(pactl get-default-sink 2>/dev/null)
 			systemctl --user restart surface-apo.service; sleep 4
-			systemctl --user start surface-apo-volume.service d-real.service; sleep 6
+			systemctl --user start surface-apo-volume.service; sleep 6
 			[ -n "$def" ] && pactl set-default-sink "$def" 2>/dev/null
 		fi
 	done

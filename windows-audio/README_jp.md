@@ -17,16 +17,19 @@
    読み込みます。
 2. **D(D3)**、その手前の段。ここでは、サラウンドデコーダー、スピーカーバーチャライザー
    (「空間の広がり」)、ダイアログ強調を担当しています。
-   **作り直さず、あなたの `DAPOVR.dll` をそのまま動かします**(aarch64 版の Wine の上で)。小さな
-   ホスト(`d/dhost.c`)が、Windows のオーディオエンジンと同じく APO の COM インターフェースで
-   読み込みます。設定には、Windows がスピーカーのためにレジストリに書いた値(D Access で最後に
-   選んだプロファイル)を渡します。ライセンスや機器の確認を回避するようなことはしていません(DSP の
-   DLL には確認自体がなく、設定値はあなたのマシンの本物です)。
+   **作り直さず、あなたの `DAPOVR.dll` をそのまま動かします。** このマシンと同じ ARM64 のコード
+   なので、そのまま実行できます。`d/native/peload.c` は小さな PE ローダーで、DLL を配置して
+   アドレスを直し、DLL が呼ぶ Windows の機能 183 個を Linux で用意し、TEB/PEB と TLS を作り、x18 を
+   TEB 用に守ります。`d_apo.c` が、Windows のオーディオエンジンと同じく APO の COM インター
+   フェースで DLL を動かす、PipeWire 用の LADSPA プラグインです。設定には、Windows がスピーカーのために
+   レジストリに書いた値(D Access で最後に選んだプロファイル)を渡します。出力は、Wine で動かした
+   ときとビット単位で同じです。ライセンスや機器の確認を回避するようなことはしていません(DSP の DLL
+   には確認自体がなく、設定値はあなたのマシンの本物です)。
 
 2つの処理を入れると、高音は Windows の録音とほぼ同じになり、Windows の空間の広がりも戻ります。
 
 ```
-アプリ -> 「Speakers (Windows + D)」 -> DAPOVR.dll(Wine)-> Surface APO -> アンプ(DSP)-> スピーカー
+アプリ -> 「Speakers (Windows + D)」 -> DAPOVR.dll(peload)-> Surface APO -> アンプ(DSP)-> スピーカー
 アプリ -> 「Speakers (Windows, no D)」 ----------------------> Surface APO -> アンプ(DSP)-> スピーカー
 ```
 
@@ -38,19 +41,18 @@
 
 ## インストール
 
-`speaker-amp/`(アンプの DSP)と Windows のパーティションが必要です。Wine のビルドに `clang`、`lld`、
-`flex`、`bison` が必要で、時間がかかり、約 1.3 GB 使います。
+`speaker-amp/`(アンプの DSP)、Windows のパーティション、`gcc`、`uv` が必要です。2つの処理は1つの
+PipeWire のプロセスで動きます。再生中に1コアの約 7%、メモリ約 40 MB、ディスク約 3 MB です。
 
 ```
-sudo pacman -S lld            # なければ
 ./install.sh                  # または ./install.sh /Windows/の/マウント先
-# 任意:Omarchy の音声メニューを整理する(内部の部品と、処理なしのスピーカーを隠す)
+# 任意:Omarchy の音声メニューを整理する(処理があるあいだ、処理なしのスピーカーを隠す)
 sudo mkdir -p /usr/share/omarchy-platform
 sudo install -m644 omarchy/audio.json /usr/share/omarchy-platform/audio.json
 ```
 
 普段は **Speakers (Windows + D)** を選んでください。**Speakers (Windows, no D)** は、D の立体感
-なしの素直な音で、遅延も約 20〜30 ms 短いので、通話に向いています。Windows で D のプロファイルを
+なしの素直な音で、遅延も短い(D の 16 ms がない)ので、通話に向いています。Windows で D のプロファイルを
 変えたら、もう一度 `install.sh` を実行すると反映されます。
 
 ## 音量
@@ -68,18 +70,19 @@ sudo install -m644 omarchy/audio.json /usr/share/omarchy-platform/audio.json
 | `surface-apo/surface_apo.c` | LADSPA プラグイン:Surface APO の処理 |
 | `surface-apo/surface_apo_tuning.py` | あなたの `SurfaceAPO_*.json` と `SurfaceAPO.dll` → 設定ファイル |
 | `surface-apo/offline-host.py` | プラグインで WAV を処理する(テスト用) |
-| `d/dhost.c`、`audioeng.*` | `DAPOVR.dll` を動かす Wine 用ホスト。`audioeng.dll` の2つの関数の代わり |
+| `d/native/peload.c` | 最小限の ARM64 PE ローダー:DLL をそのまま実行する(Wine なし) |
+| `d/native/d_apo.c` | `DAPOVR.dll` を APO の COM インターフェースで動かす LADSPA プラグイン(`-DD_APO_TEST` で標準入出力のテストツール) |
 | `d/d_props.py` | `SYSTEM` レジストリハイブから、D の設定値を取り出す |
-| `d/build-wine.sh` | 最小構成の aarch64 版 Wine のビルド |
-| `bin/d-real` | `pw-record` → dhost → `pw-play` のつなぎ |
 | `bin/surface-apo-volume` | 音量の受け渡し。サウンドカードが作り直されたとき(アンプの電源の入れ直し、復帰)に処理も作り直す |
-| `pipewire/`、`systemd/` | 2つの出力先と、ユーザーサービス(`surface-apo`、`surface-apo-volume`、`d-real`) |
+| `pipewire/`、`systemd/` | 2つの出力先と、ユーザーサービス(`surface-apo`、`surface-apo-volume`) |
 
-`uninstall.sh` で、サービスと設定を消せます(Wine と設定ファイルは、消すまで `~/.local` に残ります)。
+`uninstall.sh` で、サービスと設定を消せます。
 
 ## 制限
 
 - 使う D のプロファイルは、Windows で最後に書かれたものだけです。Linux 側での切り替えは、まだです。
-- 遅延:D が報告する 16 ms と、受け渡しの分。
+- 遅延:D が報告する 16 ms。
+- peload は、この DLL が使う機能だけを用意しています。DLL の中で C++ の例外が起きた場合は扱えず、
+  メッセージを出して止まります。
 - Windows の更新で `SurfaceAPO.dll` が変わると、Crystal の設計処理の場所がずれることがあります。その場合
   `surface_apo_tuning.py` は、推測で続けずに止まります。

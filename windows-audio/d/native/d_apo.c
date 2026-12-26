@@ -8,12 +8,17 @@
  * are the ones Windows wrote for the speaker endpoint (d_props.py).
  *
  * Paths: $D_APO_DLL (default ~/.local/lib/surface-apo/d/DAPOVR.dll),
- *        $D_APO_PROPS (default ~/.local/share/surface-apo/d-props.txt).
+ *        profiles: ~/.local/share/surface-apo/d-profiles.txt lists the profiles and
+ *        d-props-<profile>.txt holds each one (d_profiles.py); without them,
+ *        ~/.local/share/surface-apo/d-props.txt. The control port "profile" selects one
+ *        (index in the list; -1 = the name in ~/.config/surface-apo/d-profile). A switch builds a
+ *        new APO instance on a worker thread and swaps it in between two periods.
  * Build with -ffixed-x18 (see peload.h).
  */
 #define _GNU_SOURCE
 #include "peload.h"
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -131,7 +136,7 @@ static char *path_or(const char *env, const char *rel)
 	return r;
 }
 
-static int apo_open(Apo *a, uint32_t maxframes)
+static int apo_open(Apo *a, uint32_t maxframes, const char *pp)
 {
 	memset(a, 0, sizeof *a);
 	pthread_mutex_lock(&g_init);
@@ -142,7 +147,6 @@ static int apo_open(Apo *a, uint32_t maxframes)
 	a->ep.vtbl = ps_vtbl; a->fx.vtbl = ps_vtbl;
 	st_u32(&a->ep, &EP_FMTID, 0, 1); /* FormFactor = Speakers */
 	st_str(&a->ep, &EP_FMTID, 4, wdup_a("{0c9ffa63-37f7-41e7-bbab-297d61dd14a8}")); /* endpoint GUID */
-	const char *pp = path_or("D_APO_PROPS", ".local/share/surface-apo/d-props.txt");
 	FILE *f = fopen(pp, "r");
 	if (!f) { fprintf(stderr, "d_apo: cannot open %s\n", pp); return -1; }
 	char line[8192];
@@ -201,7 +205,7 @@ static void apo_process(Apo *a, uint32_t n)
 int main(int argc, char **argv)
 {
 	uint32_t period = argc > 1 ? atoi(argv[1]) : 480;
-	Apo a; if (apo_open(&a, period)) return 1;
+	Apo a; if (apo_open(&a, period, argc > 2 ? argv[2] : path_or("D_APO_PROPS", ".local/share/surface-apo/d-props.txt"))) return 1;
 	size_t need = period * 8; unsigned long long blocks = 0;
 	for (;;) {
 		size_t got = fread(a.in, 1, need, stdin);
@@ -219,33 +223,95 @@ typedef struct { unsigned long UniqueID; const char *Label; int Properties; cons
 	const int *PortDescriptors; const char *const *PortNames; const void *PortRangeHints; void *ImplementationData;
 	void *(*instantiate)(const void *, unsigned long); void (*connect_port)(void *, unsigned long, float *); void (*activate)(void *);
 	void (*run)(void *, unsigned long); void *run_adding, *set_gain; void (*deactivate)(void *); void (*cleanup)(void *); } LDesc;
-typedef struct { Apo a; float *port[4]; } Inst;
 #define MAXF 8192
+#define MAXPROF 16
+typedef struct {
+	float *port[5];
+	Apo *_Atomic cur, *_Atomic ready;     /* running instance; a new one waiting to be swapped in */
+	char prof[MAXPROF][64]; int nprof, active, want, stop;
+	pthread_t worker; pthread_mutex_t m; pthread_cond_t c;
+	Apo *retire;
+} Inst;
+
+static const char *data_dir(void) { static char b[1024]; snprintf(b, sizeof b, "%s/.local/share/surface-apo", getenv("HOME") ? getenv("HOME") : ""); return b; }
+static void props_path(Inst *p, int i, char *out, size_t n)
+{
+	if (p->nprof) snprintf(out, n, "%s/d-props-%s.txt", data_dir(), p->prof[i]);
+	else snprintf(out, n, "%s", path_or("D_APO_PROPS", ".local/share/surface-apo/d-props.txt"));
+}
+static void *worker(void *arg)
+{
+	Inst *p = arg;
+	pthread_mutex_lock(&p->m);
+	while (!p->stop) {
+		if (p->retire) { Apo *o = p->retire; p->retire = NULL; pthread_mutex_unlock(&p->m);
+			WIN(((HRESULT (*)(COM))VT(o->cfg, 4))(o->cfg)); free(o->in); free(o->out); free(o); pthread_mutex_lock(&p->m); continue; }
+		if (p->want != p->active && !atomic_load(&p->ready)) {
+			int w = p->want; char pp[1200]; props_path(p, w, pp, sizeof pp);
+			pthread_mutex_unlock(&p->m);
+			Apo *a = calloc(1, sizeof *a);
+			int ok = apo_open(a, MAXF, pp) == 0;
+			pthread_mutex_lock(&p->m);
+			if (ok) { atomic_store(&p->ready, a); fprintf(stderr, "d_apo: profile %s\n", p->nprof ? p->prof[w] : "default"); }
+			else { free(a); fprintf(stderr, "d_apo: profile %d failed to start\n", w); }
+			p->active = w;
+			continue;
+		}
+		pthread_cond_wait(&p->c, &p->m);
+	}
+	pthread_mutex_unlock(&p->m);
+	return NULL;
+}
 static void *inst(const void *d, unsigned long rate)
 {
 	(void)d; Inst *p = calloc(1, sizeof *p);
-	if (rate != 48000) fprintf(stderr, "d_apo: rate %lu != 48000, passing audio through\n", rate);
-	else if (apo_open(&p->a, MAXF)) fprintf(stderr, "d_apo: could not start the D APO, passing audio through\n");
+	pthread_mutex_init(&p->m, NULL); pthread_cond_init(&p->c, NULL);
+	if (rate != 48000) { fprintf(stderr, "d_apo: rate %lu != 48000, passing audio through\n", rate); return p; }
+	char fn[1200]; snprintf(fn, sizeof fn, "%s/d-profiles.txt", data_dir());
+	FILE *f = fopen(fn, "r");
+	if (f) { char l[64]; while (p->nprof < MAXPROF && fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; if (*l) snprintf(p->prof[p->nprof++], 64, "%s", l); } fclose(f); }
+	int start = 0;
+	snprintf(fn, sizeof fn, "%s/.config/surface-apo/d-profile", getenv("HOME") ? getenv("HOME") : "");
+	if ((f = fopen(fn, "r"))) { char l[64] = ""; if (fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; for (int i = 0; i < p->nprof; i++) if (!strcmp(l, p->prof[i])) start = i; } fclose(f); }
+	char pp[1200]; props_path(p, start, pp, sizeof pp);
+	Apo *a = calloc(1, sizeof *a);
+	if (apo_open(a, MAXF, pp)) { fprintf(stderr, "d_apo: could not start the D APO, passing audio through\n"); free(a); a = NULL; }
+	else fprintf(stderr, "d_apo: profile %s\n", p->nprof ? p->prof[start] : "default");
+	atomic_store(&p->cur, a); p->active = p->want = start;
+	pthread_create(&p->worker, NULL, worker, p);
 	return p;
 }
-static void conn(void *h, unsigned long i, float *d) { if (i < 4) ((Inst *)h)->port[i] = d; }
+static void conn(void *h, unsigned long i, float *d) { if (i < 5) ((Inst *)h)->port[i] = d; }
 static void run(void *h, unsigned long n)
 {
 	Inst *p = h; float *il = p->port[0], *ir = p->port[1], *ol = p->port[2], *or_ = p->port[3];
-	if (!p->a.ok) { if (ol != il) memcpy(ol, il, n * 4); if (or_ != ir) memcpy(or_, ir, n * 4); return; }
+	if (p->port[4] && p->nprof) {
+		float v = *p->port[4]; int w = v < -0.5f ? -1 : (int)(v + 0.5f);   /* -1: keep the start profile */
+		if (w >= 0 && w < p->nprof && w != p->want) { pthread_mutex_lock(&p->m); p->want = w; pthread_cond_signal(&p->c); pthread_mutex_unlock(&p->m); }
+	}
+	Apo *nw = atomic_exchange(&p->ready, NULL);
+	if (nw) { Apo *old = atomic_exchange(&p->cur, nw);
+		if (old) { pthread_mutex_lock(&p->m); p->retire = old; pthread_cond_signal(&p->c); pthread_mutex_unlock(&p->m); } }
+	Apo *a = atomic_load(&p->cur);
+	if (!a || !a->ok) { if (ol != il) memcpy(ol, il, n * 4); if (or_ != ir) memcpy(or_, ir, n * 4); return; }
 	for (unsigned long off = 0; off < n;) {
 		uint32_t k = (uint32_t)(n - off > MAXF ? MAXF : n - off);
-		for (uint32_t i = 0; i < k; i++) { p->a.in[2 * i] = il[off + i]; p->a.in[2 * i + 1] = ir[off + i]; }
-		apo_process(&p->a, k);
-		for (uint32_t i = 0; i < k; i++) { ol[off + i] = p->a.out[2 * i]; or_[off + i] = p->a.out[2 * i + 1]; }
+		for (uint32_t i = 0; i < k; i++) { a->in[2 * i] = il[off + i]; a->in[2 * i + 1] = ir[off + i]; }
+		apo_process(a, k);
+		for (uint32_t i = 0; i < k; i++) { ol[off + i] = a->out[2 * i]; or_[off + i] = a->out[2 * i + 1]; }
 		off += k;
 	}
 }
-static void clean(void *h) { free(h); }
-static const int pd[4] = { 0x9, 0x9, 0xa, 0xa };
-static const char *const pn[4] = { "In L", "In R", "Out L", "Out R" };
-static const struct { int h; float lo, hi; } ph[4];
+static void clean(void *h)
+{
+	Inst *p = h; pthread_mutex_lock(&p->m); p->stop = 1; pthread_cond_signal(&p->c); pthread_mutex_unlock(&p->m);
+	if (p->worker) pthread_join(p->worker, NULL);
+	free(h);
+}
+static const int pd[5] = { 0x9, 0x9, 0xa, 0xa, 0x5 };
+static const char *const pn[5] = { "In L", "In R", "Out L", "Out R", "profile" };
+static const struct { int h; float lo, hi; } ph[5] = { [4] = { 0x3 | 0x40, -1, 15 } };
 static const LDesc desc = { 0x5a7f02, "d_apo", 0, "D speaker APO (your DAPOVR.dll)", "local", "local",
-	4, pd, pn, ph, NULL, inst, conn, NULL, run, NULL, NULL, NULL, clean };
+	5, pd, pn, ph, NULL, inst, conn, NULL, run, NULL, NULL, NULL, clean };
 const LDesc *ladspa_descriptor(unsigned long i) { return i == 0 ? &desc : NULL; }
 #endif

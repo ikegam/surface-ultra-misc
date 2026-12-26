@@ -1,0 +1,25 @@
+#!/bin/bash
+# Switch the D profile of "Speakers (Windows + D)" live (no restart, no gap):
+#   d-profile              list the profiles, * = current
+#   d-profile <name>       switch (dynamic, movie, music, game, voice, voice_onlinecourse)
+#   d-profile next         cycle (handy on a key binding)
+set -u
+D=$HOME/.local/share/surface-apo
+CUR=$HOME/.config/surface-apo/d-profile
+mapfile -t P < "$D/d-profiles.txt" 2>/dev/null || { echo "no profiles: run windows-audio/install.sh"; exit 1; }
+cur=$(cat "$CUR" 2>/dev/null); [ -n "$cur" ] || cur=${P[0]}
+if [ $# = 0 ]; then
+	for p in "${P[@]}"; do [ "$p" = "$cur" ] && echo "* $p" || echo "  $p"; done; exit 0
+fi
+want=$1
+if [ "$want" = next ]; then
+	for i in "${!P[@]}"; do [ "${P[$i]}" = "$cur" ] && want=${P[$(( (i + 1) % ${#P[@]} ))]}; done
+	[ "$want" = next ] && want=${P[0]}
+fi
+idx=-1; for i in "${!P[@]}"; do [ "${P[$i]}" = "$want" ] && idx=$i; done
+[ $idx -ge 0 ] || { echo "unknown profile: $want (have: ${P[*]})"; exit 1; }
+echo "$want" > "$CUR"
+id=$(pw-cli ls Node 2>/dev/null | awk '/^\s*id [0-9]+,/{id=$2; sub(",","",id)} /node.name = "d_real"/{print id}')
+[ -n "$id" ] && pw-cli s "$id" Props "{ params = [ \"d:profile\" $idx ] }" >/dev/null
+command -v notify-send >/dev/null && notify-send -t 1500 "D" "$want"
+echo "D profile: $want"

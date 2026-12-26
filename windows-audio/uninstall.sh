@@ -2,7 +2,7 @@
 # Remove the Windows speaker sound and go back to the bare speakers (or the older filter).
 set -u
 systemctl --user disable --now d-real.service surface-apo-volume.service surface-apo.service 2>/dev/null
-rm -f ~/.config/systemd/user/{d-real,surface-apo-volume,surface-apo}.service ~/.local/bin/{d-real,surface-apo-volume}
+rm -f ~/.config/systemd/user/{d-real,surface-apo-volume,surface-apo}.service ~/.local/bin/{d-real,surface-apo-volume,d-profile}
 rm -rf ~/.config/surface-apo/pipewire
 systemctl --user daemon-reload
 

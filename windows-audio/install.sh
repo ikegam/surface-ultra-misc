@@ -43,6 +43,14 @@ echo "== D (your DAPOVR.dll and the parameters Windows wrote)"
 D=$(pick 'd3_swc_aposvc_arm64.inf_arm64_*')
 install -m644 "$D/DAPOVR.dll" "$L/d/DAPOVR.dll"
 "$HERE/d/d_props.py" "$WIN/Windows/System32/config/SYSTEM" "$D/d-props.txt"
+EXTD=$(pick 'd3_ext_rtk_nv.inf_arm64_*')
+XML=$(ls "$EXTD"/SOUNDWIRE_SDCAFUNCTION_*FUNC_1320*.xml 2>/dev/null | head -1)
+if [ -n "$XML" ]; then "$HERE/d/d_profiles.py" "$XML" "$D/d-props.txt" "$D"
+else echo "   (no D tuning XML found: only the profile last used on Windows)"; fi
+# start with the profile Windows used last, unless one was chosen here already
+if [ ! -s "$C/d-profile" ] && [ -f "$D/d-profiles.txt" ]; then
+	while read -r p; do cmp -s "$D/d-props-$p.txt" "$D/d-props.txt" && { echo "$p" > "$C/d-profile"; break; }; done < "$D/d-profiles.txt"
+fi
 
 echo "== D plugin (peload: runs the DLL natively)"
 gcc -O2 -ffixed-x18 -fPIC -shared -Wall -Wno-unused-parameter -Wno-misleading-indentation \
@@ -50,7 +58,7 @@ gcc -O2 -ffixed-x18 -fPIC -shared -Wall -Wno-unused-parameter -Wno-misleading-in
 
 echo "== PipeWire chain, volume follower, services"
 for f in "$HERE"/pipewire/*.conf; do sed "s|@LIB@|$L|g" "$f" > "$FC/$(basename "$f")"; done
-install -m755 "$HERE/bin/surface-apo-volume" "$HOME/.local/bin/"
+install -m755 "$HERE/bin/surface-apo-volume" "$HERE/bin/d-profile" "$HOME/.local/bin/"
 [ -f "$C/offset_db" ] || echo 18 > "$C/offset_db"
 install -m644 "$HERE"/systemd/*.service "$HOME/.config/systemd/user/"
 old=$HOME/.config/pipewire/pipewire.conf.d/surface-ultra-speaker.conf

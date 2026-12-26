@@ -49,8 +49,23 @@ sudo install -m644 omarchy/audio.json /usr/share/omarchy-platform/audio.json
 ```
 
 Pick **Speakers (Windows + D)** for everyday use. **Speakers (Windows, no D)** gives a plainer
-sound with less latency (D reports 16 ms), which helps for calls. If you change the D profile on Windows,
-run `install.sh` again to pick it up.
+sound with less latency (D reports 16 ms), which helps for calls. Switch the D profile with `d-profile`
+(below).
+
+## D profiles
+
+The D Access profiles are all there: `dynamic`, `movie`, `music`, `game`, `voice`, `voice_onlinecourse`.
+`install.sh` builds one parameter set per profile from your tuning XML (the values D's settings service
+would write) and starts with the profile Windows used last.
+
+```
+d-profile              # list, * = current
+d-profile music        # switch
+d-profile next         # cycle, e.g. on a key binding
+```
+
+The switch is live and gap-free: a new instance of the D APO is set up on a worker thread and swapped in
+between two audio periods. The choice is kept in `~/.config/surface-apo/d-profile`.
 
 ## Volume
 
@@ -92,7 +107,6 @@ How this came together, for anyone doing the same on another machine:
 
 ## Limits
 
-- Only the D profile last written on Windows is used. Switching profiles on Linux is not done yet.
 - Latency: D reports 16 ms.
 - peload implements what this DLL uses; C++ exceptions inside the DLL are not supported (it aborts with a
   message instead).

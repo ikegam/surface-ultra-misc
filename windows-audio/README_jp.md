@@ -51,8 +51,24 @@ sudo install -m644 omarchy/audio.json /usr/share/omarchy-platform/audio.json
 ```
 
 普段は **Speakers (Windows + D)** を選んでください。**Speakers (Windows, no D)** は、D の立体感
-なしの素直な音で、遅延も短い(D の 16 ms がない)ので、通話に向いています。Windows で D のプロファイルを
-変えたら、もう一度 `install.sh` を実行すると反映されます。
+なしの素直な音で、遅延も短い(D の 16 ms がない)ので、通話に向いています。D のプロファイルは
+`d-profile` で切り替えられます(下を参照)。
+
+## D のプロファイル
+
+D Access のプロファイルは全部使えます:`dynamic`(ダイナミック)、`movie`(映画)、`music`(音楽)、
+`game`(ゲーム)、`voice`(音声)、`voice_onlinecourse`(オンライン授業)。`install.sh` が、あなたの
+チューニング XML からプロファイルごとの設定(D の設定サービスが書くのと同じ値)を作り、Windows で
+最後に使っていたプロファイルで始めます。
+
+```
+d-profile              # 一覧(* が今のもの)
+d-profile music        # 切り替え
+d-profile next         # 順番に切り替え(キーに割り当てると便利)
+```
+
+切り替えは、再生を止めずにその場で効きます(音も途切れません)。裏で新しい D の APO を用意して、
+次の音の区切りで差し替えています。選んだプロファイルは `~/.config/surface-apo/d-profile` に残ります。
 
 ## 音量
 
@@ -95,7 +111,6 @@ sudo install -m644 omarchy/audio.json /usr/share/omarchy-platform/audio.json
 
 ## 制限
 
-- 使う D のプロファイルは、Windows で最後に書かれたものだけです。Linux 側での切り替えは、まだです。
 - 遅延:D が報告する 16 ms。
 - peload は、この DLL が使う機能だけを用意しています。DLL の中で C++ の例外が起きた場合は扱えず、
   メッセージを出して止まります。

@@ -77,6 +77,22 @@ sudo install -m644 omarchy/audio.json /usr/share/omarchy-platform/audio.json
 
 `uninstall.sh` で、サービスと設定を消せます。
 
+## 来歴
+
+ほかの機種で同じことをする人のために、どう進めたかを残しておきます。
+
+1. USB マイクで同じ曲を Windows と Linux で録って比べ、差(低音と高音)を見つけた。
+2. ドライバの中に Surface APO の設定を見つけ、`SurfaceAPO.dll` を解析して、処理を LADSPA プラグインとして
+   作り直した。
+3. **本物の `DAPOVR.dll` は、まず Wine の上で動かした**(自分でビルドした aarch64 版 Wine と、APO の
+   COM インターフェースで DLL を動かす小さなホストプログラム)。これで、DLL が Windows の外でも
+   レジストリの設定値で動くこと、Windows の「広がり」が出ることを、1日のうちに確かめられた。ここまで
+   短期間で実現できたのは、Wine のおかげです。
+4. 省リソースのために、Wine を peload に置き換えた。Wine はディスク約 2.4 GB、別プロセスとパイプ、
+   メモリ約 200 MB、1コアの約 17% を使っていたのに対して、peload はディスク約 3 MB、PipeWire の中で
+   動き、メモリ約 40 MB、約 7% です。Wine で動かした結果を基準にして、peload の出力がビット単位で同じ
+   ことを確かめた。
+
 ## 制限
 
 - 使う D のプロファイルは、Windows で最後に書かれたものだけです。Linux 側での切り替えは、まだです。

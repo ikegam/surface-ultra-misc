@@ -75,6 +75,21 @@ level of the full-scale chain, and above that the DRC and limiter hold the peaks
 
 `uninstall.sh` removes the services and configs.
 
+## History
+
+How this came together, for anyone doing the same on another machine:
+
+1. Measured Windows and Linux with a USB microphone on the same song and found the gap (bass and treble).
+2. Found the Surface APO tuning in the driver store, reverse-engineered `SurfaceAPO.dll`, and re-implemented
+   the chain as the LADSPA plugin.
+3. **Ran the real `DAPOVR.dll` under Wine first** (a self-built aarch64 Wine and a small host program
+   that drove the APO through its COM interfaces). That proved within a day that the DLL can run outside
+   Windows with the registry parameters and gives the Windows "space"; it is the reason this got done so
+   fast.
+4. Replaced Wine with peload to save resources: Wine needed about 2.4 GB on disk, a separate process with
+   pipes, ~200 MB of memory and ~17 % of a core; peload needs ~3 MB, runs in the PipeWire graph, ~40 MB and
+   ~7 %. The Wine run served as the reference: peload's output is bit-identical to it.
+
 ## Limits
 
 - Only the D profile last written on Windows is used. Switching profiles on Linux is not done yet.

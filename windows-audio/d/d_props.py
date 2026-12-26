@@ -7,9 +7,9 @@
 
 usage: d_props.py /path/to/Windows/System32/config/SYSTEM OUT.txt [endpoint-guid]
 
-D's settings service (D3API) writes the active profile's parameters as endpoint FX
+D's settings service writes the active profile's parameters as endpoint FX
 properties {f112024a-fe30-42a8-80ab-8dd825a06f78},N; Windows keeps a copy under
-ControlSet001\\Control\\DeviceClasses\\{e6327cad-...}\\...{endpoint}...\\Properties. dhost
+ControlSet001\\Control\\DeviceClasses\\{e6327cad-...}\\...{endpoint}...\\Properties. d_apo
 hands exactly these values to the D APO, so it runs with the profile last chosen on Windows.
 """
 import shutil, sys, tempfile

@@ -8,12 +8,8 @@ OLD_CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/surface-ultra-misc/speaker-tuning
 
 die() { echo "error: $*" >&2; exit 1; }
 
-# Filters made from the D tuning by the earlier version (D_<profile>.conf + .irs)
+# The cache of the earlier version
 remove_old() {
-    local f
-    for f in "$DST"/D_*.conf "$DST"/D_*.irs; do
-        [ -f "$f" ] && rm -f "$f" && echo "removed $f"
-    done
     rm -rf "$OLD_CACHE"
 }
 

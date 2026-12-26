@@ -19,7 +19,7 @@ fi
 idx=-1; for i in "${!P[@]}"; do [ "${P[$i]}" = "$want" ] && idx=$i; done
 [ $idx -ge 0 ] || { echo "unknown profile: $want (have: ${P[*]})"; exit 1; }
 echo "$want" > "$CUR"
-id=$(pw-cli ls Node 2>/dev/null | awk '/^\s*id [0-9]+,/{id=$2; sub(",","",id)} /node.name = "d_real"/{print id}')
+id=$(pw-cli ls Node 2>/dev/null | awk '/^\s*id [0-9]+,/{id=$2; sub(",","",id)} /node.name = "surface_d"/{print id}')
 [ -n "$id" ] && pw-cli s "$id" Props "{ params = [ \"d:profile\" $idx ] }" >/dev/null
-command -v notify-send >/dev/null && notify-send -t 1500 "D" "$want"
+command -v notify-send >/dev/null && notify-send -t 1500 "D profile" "$want"
 echo "D profile: $want"

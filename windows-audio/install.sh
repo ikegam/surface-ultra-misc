@@ -1,5 +1,5 @@
 #!/bin/bash
-# Install the Windows speaker sound: Surface APO chain (re-implemented) + real D (your DLL, run natively by peload).
+# Install the Windows speaker sound: Surface APO chain (re-implemented) + D's APO (your own DLL, run natively by peload).
 # usage: ./install.sh [/path/to/windows/mount]
 # Without an argument it uses a mounted Windows partition, or mounts it read-only (udisksctl) for
 # the conversion and unmounts it again.
@@ -39,12 +39,12 @@ JSON=$(ls "$EXT"/SurfaceAPO_*.json | head -1)
 "$HERE/surface-apo/surface_apo_tuning.py" "$JSON" "$SWC/SurfaceAPO.dll" "$D/tuning.txt"
 gcc -O2 -shared -fPIC -Wall -o "$L/surface_apo.so" "$HERE/surface-apo/surface_apo.c" -lm
 
-echo "== D (your DAPOVR.dll and the parameters Windows wrote)"
-D=$(pick 'd3_swc_aposvc_arm64.inf_arm64_*')
-install -m644 "$D/DAPOVR.dll" "$L/d/DAPOVR.dll"
+echo "== D (your own copy of D's APO DLL and the parameters Windows wrote)"
+DLL=$(ls -t "$STORE"/*/*APOVR.dll 2>/dev/null | head -1)
+[ -n "$DLL" ] || { echo "D's APO DLL not found in the Windows driver store"; exit 1; }
+rm -f "$L"/d/*.dll; install -m644 "$DLL" "$L/d/"
 "$HERE/d/d_props.py" "$WIN/Windows/System32/config/SYSTEM" "$D/d-props.txt"
-EXTD=$(pick 'd3_ext_rtk_nv.inf_arm64_*')
-XML=$(ls "$EXTD"/SOUNDWIRE_SDCAFUNCTION_*FUNC_1320*.xml 2>/dev/null | head -1)
+XML=$(ls -t "$STORE"/*/SOUNDWIRE_SDCAFUNCTION_*FUNC_1320*.xml 2>/dev/null | head -1)
 if [ -n "$XML" ]; then "$HERE/d/d_profiles.py" "$XML" "$D/d-props.txt" "$D"
 else echo "   (no D tuning XML found: only the profile last used on Windows)"; fi
 # start with the profile Windows used last, unless one was chosen here already
@@ -64,13 +64,10 @@ install -m644 "$HERE"/systemd/*.service "$HOME/.config/systemd/user/"
 old=$HOME/.config/pipewire/pipewire.conf.d/surface-ultra-speaker.conf
 [ -f "$old" ] && mv "$old" "$old.disabled-by-windows-audio" && echo "   (disabled the older speaker filter; it goes away at the next PipeWire restart)"
 systemctl --user daemon-reload
-# remove the separate D service of older installs
-systemctl --user disable --now d-real.service 2>/dev/null || true
-rm -f "$HOME/.config/systemd/user/d-real.service" "$HOME/.local/bin/d-real" "$FC/30-d-real.conf"
 systemctl --user enable surface-apo.service surface-apo-volume.service >/dev/null
 systemctl --user restart surface-apo.service; sleep 4
 systemctl --user start surface-apo-volume.service; sleep 4
-pactl set-default-sink d_real 2>/dev/null || true
+pactl set-default-sink surface_d 2>/dev/null || true
 echo "done. Output: \"Speakers (Windows + D)\". To tidy the Omarchy audio menu (hide the bare"
 echo "speaker while the chain runs):"
 echo "  sudo mkdir -p /usr/share/omarchy-platform && sudo install -m644 $HERE/omarchy/audio.json /usr/share/omarchy-platform/audio.json"

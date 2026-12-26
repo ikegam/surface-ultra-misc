@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Make one D parameter file per D Access profile (Dynamic, Movie, Music, ...).
+"""Make one D parameter file per profile of D's Windows app (Dynamic, Movie, Music, ...).
 
 usage: d_profiles.py TUNING.xml BASE-PROPS.txt OUTDIR
 
 TUNING.xml is the speaker tuning from YOUR OWN Windows driver store
-(d3_ext_rtk_nv.inf_*/SOUNDWIRE_SDCAFUNCTION_..._FUNC_1320_...xml). BASE-PROPS.txt is what
+(DriverStore/FileRepository/*/SOUNDWIRE_SDCAFUNCTION_..._FUNC_1320_...xml). BASE-PROPS.txt is what
 d_props.py read from the registry: the parameters Windows wrote for the profile chosen last,
 including the band arrays and output-mode blocks. For each profile, the scalar parameters are
 replaced by the profile's values from the XML (the same numbers D's settings service writes;
 checked against the registry copy of the active profile). Writes OUTDIR/d-props-<profile>.txt
-and OUTDIR/d-profiles.txt (the list, in D Access order).
+and OUTDIR/d-profiles.txt (the list, in D's Windows app order).
 """
 import os, sys, xml.etree.ElementTree as ET
 
-# endpoint FX property id -> tuning XML element (DAPOVR's own parameter table)
+# endpoint FX property id -> tuning XML element (the DLL's own parameter table)
 PID = {
     0: "system-gain", 1: "calibration-boost", 2: "volmax-boost", 3: "pregain", 4: "postgain",
     5: "volume-modeler-calibration", 6: "volume-leveler-out-target", 7: "volume-leveler-in-target",

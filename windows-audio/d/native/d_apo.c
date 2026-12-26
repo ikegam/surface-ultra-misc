@@ -1,5 +1,5 @@
 /*
- * d_apo: run your own DAPOVR.dll (D speaker processing, ARM64 Windows) inside
+ * d_apo: run your own copy of D's speaker APO DLL (ARM64 Windows) inside
  * PipeWire as a LADSPA plugin, through peload.
  *
  * It drives the DLL like the Windows audio engine does: DllGetClassObject -> CreateInstance ->
@@ -7,7 +7,7 @@
  * -> LockForProcess(float32, stereo, 48 kHz) -> APOProcess per period. The D parameters
  * are the ones Windows wrote for the speaker endpoint (d_props.py).
  *
- * Paths: $D_APO_DLL (default ~/.local/lib/surface-apo/d/DAPOVR.dll),
+ * Paths: $D_APO_DLL (default: the one *.dll in ~/.local/lib/surface-apo/d/),
  *        profiles: ~/.local/share/surface-apo/d-profiles.txt lists the profiles and
  *        d-props-<profile>.txt holds each one (d_profiles.py); without them,
  *        ~/.local/share/surface-apo/d-props.txt. The control port "profile" selects one
@@ -21,6 +21,8 @@
 #include <stdatomic.h>
 #include <time.h>
 #include <stdio.h>
+#include <dirent.h>
+#include <strings.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -137,11 +139,29 @@ static char *path_or(const char *env, const char *rel)
 	return r;
 }
 
+/* $D_APO_DLL, else the one DLL install.sh copied into ~/.local/lib/surface-apo/d/ */
+static const char *dll_path(void)
+{
+	static char p[1024];
+	const char *e = getenv("D_APO_DLL");
+	if (e && *e) return e;
+	snprintf(p, sizeof p, "%s/.local/lib/surface-apo/d", getenv("HOME") ? getenv("HOME") : "");
+	DIR *d = opendir(p);
+	if (d) {
+		struct dirent *de;
+		while ((de = readdir(d))) {
+			size_t l = strlen(de->d_name);
+			if (l > 4 && !strcasecmp(de->d_name + l - 4, ".dll")) { strncat(p, "/", sizeof p - strlen(p) - 1); strncat(p, de->d_name, sizeof p - strlen(p) - 1); break; }
+		}
+		closedir(d);
+	}
+	return p;
+}
 static int apo_open(Apo *a, uint32_t maxframes, const char *pp)
 {
 	memset(a, 0, sizeof *a);
 	pthread_mutex_lock(&g_init);
-	if (!g_dll) g_dll = pe_load(path_or("D_APO_DLL", ".local/lib/surface-apo/d/DAPOVR.dll"));
+	if (!g_dll) g_dll = pe_load(dll_path());
 	pthread_mutex_unlock(&g_init);
 	if (!g_dll) return -1;
 
@@ -324,7 +344,7 @@ static void clean(void *h)
 static const int pd[5] = { 0x9, 0x9, 0xa, 0xa, 0x5 };
 static const char *const pn[5] = { "In L", "In R", "Out L", "Out R", "profile" };
 static const struct { int h; float lo, hi; } ph[5] = { [4] = { 0x3 | 0x40, -1, 15 } };
-static const LDesc desc = { 0x5a7f02, "d_apo", 0, "D speaker APO (your DAPOVR.dll)", "local", "local",
+static const LDesc desc = { 0x5a7f02, "d_apo", 0, "D speaker APO (your own DLL)", "local", "local",
 	5, pd, pn, ph, NULL, inst, conn, NULL, run, NULL, NULL, NULL, clean };
 const LDesc *ladspa_descriptor(unsigned long i) { return i == 0 ? &desc : NULL; }
 #endif

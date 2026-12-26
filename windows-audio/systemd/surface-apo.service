@@ -1,5 +1,5 @@
 [Unit]
-Description=Surface Laptop Ultra speaker chain (Windows Surface APO, real D sink)
+Description=Surface Laptop Ultra speaker chain (Windows Surface APO + D)
 After=pipewire.service wireplumber.service
 PartOf=pipewire.service
 [Service]

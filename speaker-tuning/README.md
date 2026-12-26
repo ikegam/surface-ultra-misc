@@ -28,7 +28,7 @@ has the speaker EQ (`audio-optimizer`), the graphic EQ and the bass enhancer off
 so the converted impulse response was flat (within 0.4 dB below 4 kHz, -1.4 dB at 12 kHz, the same for both
 channels) and the only parts that did anything were the converter's bass enhancer and limiter. This directory now
 ships that graph without the convolver; nothing from Windows is needed. By ear it is the same (compared 2026-12-04).
-`install.sh` removes the files of the earlier version (`D_*.conf`, `D_*.irs`, the cached XML).
+`install.sh` removes the cached XML of the earlier version.
 
 Changes from the converted graph: no +4 dB boost (`volmax`) into the limiter and no automatic level regulation
 (ALR), which pulled everything, vocals included, up and down with the mix (speaker-amp's amp gain of 85 makes up

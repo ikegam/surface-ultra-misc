@@ -510,11 +510,18 @@ S(BOOL, FindClose, HANDLE h) { (void)h; return TRUE; }
 /* ---- modules and resources */
 static const WCHAR16 *wbasename(const WCHAR16 *s) { const WCHAR16 *b = s; for (; *s; s++) if (*s == '\\' || *s == '/') b = s + 1; return b; }
 static int wieq_a(const WCHAR16 *w, const char *a) { for (; *w && *a; w++, a++) if (wlo(*w) != tolower((unsigned char)*a)) return 0; return !*w && !*a; }
+/* the loaded DLL asking for itself by name, with or without ".dll" */
+static int is_self(const WCHAR16 *b)
+{
+	const WCHAR16 *m = wbasename(g_modpath);
+	for (; *b && *m; b++, m++) if (wlo(*b) != wlo(*m)) return 0;
+	return !*b && (!*m || wieq_a(m, ".dll"));
+}
 S(void *, GetModuleHandleW, const WCHAR16 *n)
 {
 	if (!n) return g_base;
 	const WCHAR16 *b = wbasename(n);
-	if (wieq_a(b, "dapovr.dll") || wieq_a(b, "dapovr")) return g_base;
+	if (is_self(b)) return g_base;
 	return (void *)0x70000; /* system DLLs: a token; GetProcAddress resolves shims by name */
 }
 S(BOOL, GetModuleHandleExW, DWORD fl, const WCHAR16 *n, void **m) { *m = (fl & 4) ? g_base : GetModuleHandleW_c(n); return *m != NULL; }

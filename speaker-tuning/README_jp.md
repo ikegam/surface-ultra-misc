@@ -19,14 +19,14 @@ cd speaker-tuning
 
 PipeWire を再起動したあとは、画面共有が壊れないようにデスクトップのポータルも再起動する。
 
-**グラフの出どころ。** Windows の D ドライバには、この機種用のチューニング
+**グラフの出どころ。** Windows の D のドライバには、この機種用のチューニング
 (`SOUNDWIRE_SDCAFUNCTION_10_MAN_025D_FUNC_1320_SUBSYS_308E10EC.xml`)がある。以前の `install.sh` は、これを Windows の
 パーティションから読み、[speaker-tuning-to-easyeffects](https://github.com/antoinecellerier/speaker-tuning-to-easyeffects)
 (MIT)で変換していた。ただ、このチューニングはスピーカー EQ(`audio-optimizer`)もグラフィック EQ も低音強調も無効で、
 レギュレータのしきい値も中立。変換したインパルス応答は平ら(4 kHz 以下で ±0.4 dB、12 kHz で -1.4 dB、左右同一)で、
 効いていたのは変換ツールが付ける低音強調とリミッタだけだった。いまは、そのグラフから畳み込みを外したものを同梱して
-いる。Windows のものは何も要らない。聞いた限り音は同じ(2026-12-04 に比較)。`install.sh` は以前の版のファイル
-(`D_*.conf`、`D_*.irs`、キャッシュした XML)を消す。
+いる。Windows のものは何も要らない。聞いた限り音は同じ(2026-12-04 に比較)。`install.sh` は以前の版がキャッシュした XML
+を消す。
 
 変換結果からの変更点: リミッタ前の +4 dB(`volmax`)と自動レベル調整(ALR)をなくした。ALR はボーカルごと全体の音量を
 上下させていた(減った分は speaker-amp のアンプ音量 85 でアナログ側で補う)。リミッタは -1 dBFS の頭打ちだけ。低音強調は

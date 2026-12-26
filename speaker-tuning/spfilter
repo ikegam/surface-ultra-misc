@@ -2,7 +2,7 @@
 # Speaker filter on/off without restarting PipeWire, to compare with the bare speakers.
 #   spfilter off | on | toggle | status
 # "off" lasts until PipeWire restarts.
-id=$(pw-cli ls Node 2>/dev/null | grep -B8 -E 'node.name = "effect_input\.(surface_ultra_speaker|D_[A-Za-z]+)"' | grep -oP '^\s*id \K[0-9]+' | tail -n1)
+id=$(pw-cli ls Node 2>/dev/null | grep -B8 -E 'node.name = "effect_input\.surface_ultra_speaker"' | grep -oP '^\s*id \K[0-9]+' | tail -n1)
 [ -n "$id" ] || { echo "speaker filter not found"; exit 1; }
 state() { pw-metadata -n filters "$id" 2>/dev/null | grep -q "key:'filter.smart.disabled' value:'true'" && echo off || echo on; }
 case "${1:-toggle}" in

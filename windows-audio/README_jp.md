@@ -15,26 +15,27 @@
    分け方、検出のしかた、アタック/ホールド/リリース、音量による段階の選び方、それに Windows が使う近似
    計算まで、プログラムを解析して再現しています。数値は、インストールのときに、あなたの Windows から
    読み込みます。
-2. **D(D3)**、その手前の段。ここでは、サラウンドデコーダー、スピーカーバーチャライザー
+2. **D**、その手前の空間オーディオの段(「D」は、このマシンの Windows のオーディオドライバに APO が
+   入っている、オーディオの会社のことです)。ここでは、サラウンドデコーダー、スピーカーバーチャライザー
    (「空間の広がり」)、ダイアログ強調を担当しています。
-   **作り直さず、あなたの `DAPOVR.dll` をそのまま動かします。** このマシンと同じ ARM64 のコード
+   **作り直さず、あなたの Windows にある D の APO の DLL を、そのまま動かします。** このマシンと同じ ARM64 のコード
    なので、そのまま実行できます。`d/native/peload.c` は小さな PE ローダーで、DLL を配置して
    アドレスを直し、DLL が呼ぶ Windows の機能 183 個を Linux で用意し、TEB/PEB と TLS を作り、x18 を
    TEB 用に守ります。`d_apo.c` が、Windows のオーディオエンジンと同じく APO の COM インター
    フェースで DLL を動かす、PipeWire 用の LADSPA プラグインです。設定には、Windows がスピーカーのために
-   レジストリに書いた値(D Access で最後に選んだプロファイル)を渡します。ライセンスや機器の確認を
+   レジストリに書いた値(D の Windows アプリで最後に選んだプロファイル)を渡します。ライセンスや機器の確認を
    回避するようなことはしていません(DSP の DLL には確認自体がなく、設定値はあなたのマシンの本物です)。
 
 2つの処理を入れると、高音は Windows の録音とほぼ同じになり、Windows の空間の広がりも戻ります。
 
 ```
-アプリ -> 「Speakers (Windows + D)」 -> DAPOVR.dll(peload)-> Surface APO -> アンプ(DSP)-> スピーカー
-アプリ -> 「Speakers (Windows, no D)」 ----------------------> Surface APO -> アンプ(DSP)-> スピーカー
+アプリ -> 「Speakers (Windows + D)」 -> D の DLL(peload)-> Surface APO -> アンプ(DSP)-> スピーカー
+アプリ -> 「Speakers (Windows, no D)」 -------------------------> Surface APO -> アンプ(DSP)-> スピーカー
 ```
 
 このリポジトリには、Windows のものは何も入っていません。`install.sh` が、あなたの Windows のパーティション
 から読み込みます。読み込むのは `SurfaceAPO_*.json`、`SurfaceAPO.dll`(Crystal のバンドパスフィルターの
-係数を、DLL 自身の設計処理をエミュレートして計算するためだけ)、`DAPOVR.dll`、D のレジストリの
+係数を、DLL 自身の設計処理をエミュレートして計算するためだけ)、D の APO の DLL、D のレジストリの
 値です。パーティションがマウントされていなければ、変換のあいだだけ読み取り専用でマウントして、終わったら
 外します。
 
@@ -56,7 +57,7 @@ sudo install -m644 omarchy/audio.json /usr/share/omarchy-platform/audio.json
 
 ## D のプロファイル
 
-D Access のプロファイルは全部使えます:`dynamic`(ダイナミック)、`movie`(映画)、`music`(音楽)、
+D の Windows アプリのプロファイルは全部使えます:`dynamic`(ダイナミック)、`movie`(映画)、`music`(音楽)、
 `game`(ゲーム)、`voice`(音声)、`voice_onlinecourse`(オンライン授業)。`install.sh` が、あなたの
 チューニング XML からプロファイルごとの設定(D の設定サービスが書くのと同じ値)を作り、Windows で
 最後に使っていたプロファイルで始めます。
@@ -86,7 +87,7 @@ d-profile next         # 順番に切り替え(キーに割り当てると便利
 | `surface-apo/surface_apo_tuning.py` | あなたの `SurfaceAPO_*.json` と `SurfaceAPO.dll` → 設定ファイル |
 | `surface-apo/offline-host.py` | プラグインで WAV を処理する(テスト用) |
 | `d/native/peload.c` | 最小限の ARM64 PE ローダー:DLL をそのまま実行する |
-| `d/native/d_apo.c` | `DAPOVR.dll` を APO の COM インターフェースで動かす LADSPA プラグイン(`-DD_APO_TEST` で標準入出力のテストツール) |
+| `d/native/d_apo.c` | D の DLL を APO の COM インターフェースで動かす LADSPA プラグイン(`-DD_APO_TEST` で標準入出力のテストツール) |
 | `d/d_props.py` | `SYSTEM` レジストリハイブから、D の設定値を取り出す |
 | `bin/surface-apo-volume` | 音量の受け渡し。サウンドカードが作り直されたとき(アンプの電源の入れ直し、復帰)に処理も作り直す |
 | `pipewire/`、`systemd/` | 2つの出力先と、ユーザーサービス(`surface-apo`、`surface-apo-volume`) |
@@ -100,7 +101,7 @@ d-profile next         # 順番に切り替え(キーに割り当てると便利
 1. USB マイクで同じ曲を Windows と Linux で録って比べ、差(低音と高音)を見つけた。
 2. ドライバの中に Surface APO の設定を見つけ、`SurfaceAPO.dll` を解析して、処理を LADSPA プラグインとして
    作り直した。
-3. **本物の `DAPOVR.dll` は、まず Wine の上で動かした**(自分でビルドした aarch64 版 Wine と、APO の
+3. **本物の D の DLL は、まず Wine の上で動かした**(自分でビルドした aarch64 版 Wine と、APO の
    COM インターフェースで DLL を動かす小さなホストプログラム)。これで、DLL が Windows の外でも
    レジストリの設定値で動くこと、Windows の「広がり」が出ることを、1日のうちに確かめられた。ここまで
    短期間で実現できたのは、Wine のおかげです。

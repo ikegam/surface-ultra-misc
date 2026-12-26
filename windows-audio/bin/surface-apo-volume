@@ -4,10 +4,10 @@
 #
 # The volume keys (omarchy-audio-output-volume) move the sink that
 # omarchy-audio-output-sink resolves the default output to:
-#  - "Windows + D" (d_real) resolves to itself. Its own volume is not applied to the
+#  - "Windows + D" (surface_d) resolves to itself. Its own volume is not applied to the
 #    audio (capture.volumes), so it is applied here, at the start of the Surface stage
 #    (after D, as in the Windows EFX), plus OFFSET dB.
-#  - "Windows (D off)" resolves to the hardware sink, which applies the volume after the
+#  - "Windows, no D" resolves to the hardware sink, which applies the volume after the
 #    chain; here only OFFSET is added and the set follows the hardware volume.
 set -u
 OFFSET=$(cat "$HOME/.config/surface-apo/offset_db" 2>/dev/null || echo 12)
@@ -23,12 +23,12 @@ PREF=$HOME/.config/surface-apo/preferred-sink
 		/^Sink Input #/ { id = substr($3, 2); sink = ""; app = 0 }
 		/^[[:space:]]*Sink:/ { sink = $2 }
 		/application.name = / { app = 1 }
-		/node.name = "(effect_output|d|tap_for)/ { app = -1 }
+		/node.name = "(effect_output|spk_d|tap_for)/ { app = -1 }
 		/^[[:space:]]*$/ { if (sink == h && app == 1) print id; sink = "" }
 		END { if (sink == h && app == 1) print id }' | while read -r i; do pactl move-sink-input "$i" "$p" 2>/dev/null; done
   fi ) &
 # every node that runs the surface_apo plugin ("Windows, no D" and "Windows + D")
-nodes() { pw-cli ls Node 2>/dev/null | awk '/^\s*id [0-9]+,/{id=$2; sub(",","",id)} /node.name = "(effect_input.surface_apo|d_real)"/{print id}'; }
+nodes() { pw-cli ls Node 2>/dev/null | awk '/^\s*id [0-9]+,/{id=$2; sub(",","",id)} /node.name = "(effect_input.surface_apo|surface_d)"/{print id}'; }
 voldb() {
 	[ "$(LC_ALL=C pactl get-sink-mute "$1" 2>/dev/null)" = "Mute: yes" ] && { echo -144; return; }
 	LC_ALL=C pactl get-sink-volume "$1" 2>/dev/null | grep -oP '/\s*\K-?(inf|[0-9.]+)(?= dB)' | head -1 | sed 's/^-inf$/-144/'
@@ -37,7 +37,7 @@ last=
 update() {
 	local def ctl db pre vol ids id
 	def=$(pactl get-default-sink 2>/dev/null)
-	case "$def" in effect_input.surface_apo|effect_input.D_*|d_real) ;; *) return ;; esac
+	case "$def" in effect_input.surface_apo|surface_d) ;; *) return ;; esac
 	[ "$(cat "$PREF" 2>/dev/null)" = "$def" ] || echo "$def" > "$PREF"
 	ctl=$(omarchy-audio-output-sink 2>/dev/null)
 	db=$(voldb "$ctl"); [ -n "$db" ] || return

@@ -1,1 +1,1 @@
-{ "replaced": [{ "node": "alsa_output\\.platform-mtk_sdw_mc\\.HiFi__Speaker__sink", "by": "d_real" }] }
+{ "replaced": [{ "node": "alsa_output\\.platform-mtk_sdw_mc\\.HiFi__Speaker__sink", "by": "surface_d" }] }

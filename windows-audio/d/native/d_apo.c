@@ -19,6 +19,7 @@
 #include "peload.h"
 #include <pthread.h>
 #include <stdatomic.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -205,6 +206,16 @@ static void apo_process(Apo *a, uint32_t n)
 int main(int argc, char **argv)
 {
 	uint32_t period = argc > 1 ? atoi(argv[1]) : 480;
+	if (getenv("D_APO_SWITCH")) {     /* profile-switch test: second instance while the first runs */
+		Apo a, b; const char *pa = argv[2], *pb = getenv("D_APO_SWITCH");
+		if (apo_open(&a, period, pa)) return 1;
+		for (int i = 0; i < 50; i++) apo_process(&a, period);
+		if (apo_open(&b, period, pb)) return 1;
+		for (int i = 0; i < 50; i++) { apo_process(&a, period); apo_process(&b, period); }
+		WIN(((HRESULT (*)(COM))VT(a.cfg, 4))(a.cfg));
+		for (int i = 0; i < 50; i++) apo_process(&b, period);
+		fprintf(stderr, "d_apo: switch test ok\n"); return 0;
+	}
 	Apo a; if (apo_open(&a, period, argc > 2 ? argv[2] : path_or("D_APO_PROPS", ".local/share/surface-apo/d-props.txt"))) return 1;
 	size_t need = period * 8; unsigned long long blocks = 0;
 	for (;;) {
@@ -305,7 +316,9 @@ static void run(void *h, unsigned long n)
 static void clean(void *h)
 {
 	Inst *p = h; pthread_mutex_lock(&p->m); p->stop = 1; pthread_cond_signal(&p->c); pthread_mutex_unlock(&p->m);
-	if (p->worker) pthread_join(p->worker, NULL);
+	/* never block PipeWire's main thread on the DLL: give the worker 2 s, then leave it */
+	if (p->worker) { struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts); ts.tv_sec += 2;
+		if (pthread_timedjoin_np(p->worker, NULL, &ts)) { pthread_detach(p->worker); return; } }
 	free(h);
 }
 static const int pd[5] = { 0x9, 0x9, 0xa, 0xa, 0x5 };

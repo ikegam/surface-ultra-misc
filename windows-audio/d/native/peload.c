@@ -71,7 +71,7 @@ static WCHAR16 g_modpath[512];
 
 /* ------------------------------------------------------------------ TEB / PEB */
 typedef struct {
-	uint8_t *teb; void **tlsarr; void *fls[128]; DWORD lasterr; int attached;
+	uint8_t *teb; void **tlsarr; void *fls[128]; DWORD lasterr; int attached; void *self;
 } ThreadCtx;
 static __thread ThreadCtx tctx;
 static uint8_t g_peb[0x1000] __attribute__((aligned(16)));
@@ -124,6 +124,27 @@ static Obj *newobj(int type)
 	return o;
 }
 static int isobj(HANDLE h) { return h && h != INVALID_HANDLE && (uintptr_t)h > 0x10000; }
+
+/* Named objects are shared by name, as on Windows (two APO instances talk through them). */
+typedef struct { WCHAR16 name[260]; Obj *o; } Named;
+static Named named[128];
+static Obj *named_find(const WCHAR16 *n, int type)
+{
+	if (!n || !*n) return NULL;
+	for (int i = 0; i < 128; i++) if (named[i].o && named[i].o->type == type) {
+		const WCHAR16 *a = named[i].name, *b = n; while (*a && *a == *b) { a++; b++; }
+		if (!*a && !*b) return named[i].o;
+	}
+	return NULL;
+}
+static void named_add(const WCHAR16 *n, Obj *o)
+{
+	if (!n || !*n) return;
+	for (int i = 0; i < 128; i++) if (!named[i].o) {
+		size_t k = 0; for (; n[k] && k < 259; k++) named[i].name[k] = n[k]; named[i].name[k] = 0; named[i].o = o; return;
+	}
+}
+static void named_drop(Obj *o) { for (int i = 0; i < 128; i++) if (named[i].o == o) named[i].o = NULL; }
 
 static void abstime(struct timespec *ts, DWORD ms)
 {
@@ -331,8 +352,18 @@ S(BOOL, FlsFree, DWORD i) { if (i < 128) fls_used[i] = 0; return TRUE; }
 
 /* ---- events, mutexes, waits */
 S(HANDLE, CreateEventW, void *sa, BOOL manual, BOOL init, const WCHAR16 *name)
-{ (void)sa; (void)name; Obj *o = newobj(H_EVENT); o->manual = manual; o->signaled = init; return o; }
-S(HANDLE, OpenEventW, DWORD acc, BOOL inh, const WCHAR16 *name) { (void)acc; (void)inh; (void)name; tctx.lasterr = 2; return NULL; }
+{
+	(void)sa; pthread_mutex_lock(&g_lock);
+	Obj *o = named_find(name, H_EVENT);
+	if (o) { o->refs++; tctx.lasterr = 183; pthread_mutex_unlock(&g_lock); return o; }
+	o = newobj(H_EVENT); o->manual = manual; o->signaled = init; named_add(name, o); tctx.lasterr = 0;
+	pthread_mutex_unlock(&g_lock); return o;
+}
+S(HANDLE, OpenEventW, DWORD acc, BOOL inh, const WCHAR16 *name)
+{
+	(void)acc; (void)inh; pthread_mutex_lock(&g_lock); Obj *o = named_find(name, H_EVENT); if (o) o->refs++; pthread_mutex_unlock(&g_lock);
+	if (!o) tctx.lasterr = 2; return o;
+}
 static BOOL ev_set(HANDLE h, int v, int pulse)
 {
 	if (!isobj(h)) return FALSE; Obj *o = h; pthread_mutex_lock(&o->m);
@@ -343,8 +374,18 @@ S(BOOL, SetEvent, HANDLE h) { return ev_set(h, 1, 0); }
 S(BOOL, ResetEvent, HANDLE h) { return ev_set(h, 0, 0); }
 S(BOOL, PulseEvent, HANDLE h) { return ev_set(h, 1, 1); }
 S(HANDLE, CreateMutexW, void *sa, BOOL own, const WCHAR16 *name)
-{ (void)sa; (void)name; Obj *o = newobj(H_MUTEX); if (own) { o->owner = (pid_t)syscall(SYS_gettid); o->count = 1; } return o; }
-S(HANDLE, OpenMutexW, DWORD acc, BOOL inh, const WCHAR16 *name) { (void)acc; (void)inh; (void)name; tctx.lasterr = 2; return NULL; }
+{
+	(void)sa; pthread_mutex_lock(&g_lock);
+	Obj *o = named_find(name, H_MUTEX);
+	if (o) { o->refs++; pthread_mutex_unlock(&g_lock); if (own) wait_one(o, 0xffffffff); tctx.lasterr = 183; return o; }
+	o = newobj(H_MUTEX); if (own) { o->owner = (pid_t)syscall(SYS_gettid); o->count = 1; } named_add(name, o); tctx.lasterr = 0;
+	pthread_mutex_unlock(&g_lock); return o;
+}
+S(HANDLE, OpenMutexW, DWORD acc, BOOL inh, const WCHAR16 *name)
+{
+	(void)acc; (void)inh; pthread_mutex_lock(&g_lock); Obj *o = named_find(name, H_MUTEX); if (o) o->refs++; pthread_mutex_unlock(&g_lock);
+	if (!o) tctx.lasterr = 2; return o;
+}
 S(BOOL, ReleaseMutex, HANDLE h)
 {
 	if (!isobj(h)) return FALSE; Obj *o = h; pthread_mutex_lock(&o->m);
@@ -380,7 +421,8 @@ S(BOOL, CloseHandle, HANDLE h)
 {
 	if (!isobj(h)) return TRUE; Obj *o = h;
 	if (o->type == H_MAPPING) { /* views stay valid until unmapped */ }
-	if (--o->refs <= 0 && o->type != H_THREAD) { pthread_cond_destroy(&o->c); pthread_mutex_destroy(&o->m); free(o); }
+	pthread_mutex_lock(&g_lock); int last = --o->refs <= 0; if (last) named_drop(o); pthread_mutex_unlock(&g_lock);
+	if (last && o->type != H_THREAD && o->type != H_MAPPING) { pthread_cond_destroy(&o->c); pthread_mutex_destroy(&o->m); free(o); }
 	return TRUE;
 }
 S(BOOL, DuplicateHandle, HANDLE sp, HANDLE h, HANDLE tp, HANDLE *out, DWORD acc, BOOL inh, DWORD opt)
@@ -388,12 +430,16 @@ S(BOOL, DuplicateHandle, HANDLE sp, HANDLE h, HANDLE tp, HANDLE *out, DWORD acc,
 
 /* ---- threads */
 typedef DWORD (*WinThreadFn)(void *);
+static void thread_done(Obj *o, DWORD r)
+{
+	pthread_mutex_lock(&o->m); o->exitcode = r; o->done = 1; pthread_cond_broadcast(&o->c); pthread_mutex_unlock(&o->m);
+}
 static void *thread_start(void *p)
 {
-	Obj *o = p;
+	Obj *o = p; tctx.self = o;
 	pthread_mutex_lock(&o->m); while (o->suspended) pthread_cond_wait(&o->c, &o->m); pthread_mutex_unlock(&o->m);
 	DWORD r = WIN(((WinThreadFn)o->start)(o->arg));
-	pthread_mutex_lock(&o->m); o->exitcode = r; o->done = 1; pthread_cond_broadcast(&o->c); pthread_mutex_unlock(&o->m);
+	thread_done(o, r);
 	return NULL;
 }
 S(HANDLE, CreateThread, void *sa, size_t stk, void *fn, void *arg, DWORD fl, DWORD *tid)
@@ -406,8 +452,8 @@ S(HANDLE, CreateThread, void *sa, size_t stk, void *fn, void *arg, DWORD fl, DWO
 	return o;
 }
 S(DWORD, ResumeThread, HANDLE h) { if (!isobj(h)) return 0xffffffff; Obj *o = h; pthread_mutex_lock(&o->m); int w = o->suspended; o->suspended = 0; pthread_cond_broadcast(&o->c); pthread_mutex_unlock(&o->m); return w; }
-S(void, ExitThread, DWORD c) { (void)c; pthread_exit(NULL); }
-S(void, FreeLibraryAndExitThread, void *m, DWORD c) { (void)m; (void)c; pthread_exit(NULL); }
+S(void, ExitThread, DWORD c) { if (tctx.self) thread_done(tctx.self, c); pthread_exit(NULL); }
+S(void, FreeLibraryAndExitThread, void *m, DWORD c) { (void)m; if (tctx.self) thread_done(tctx.self, c); pthread_exit(NULL); }
 S(BOOL, GetExitCodeThread, HANDLE h, DWORD *c) { if (!isobj(h)) return FALSE; Obj *o = h; *c = o->done ? o->exitcode : 259; return TRUE; }
 S(HANDLE, AvSetMmThreadCharacteristicsW, const WCHAR16 *task, DWORD *idx) { (void)task; if (idx) *idx = 1; return (HANDLE)0x60000; }
 S(BOOL, AvRevertMmThreadCharacteristics, HANDLE h) { (void)h; return TRUE; }
@@ -415,15 +461,22 @@ S(BOOL, AvRevertMmThreadCharacteristics, HANDLE h) { (void)h; return TRUE; }
 /* ---- file mappings (anonymous shared memory only) */
 S(HANDLE, CreateFileMappingW, HANDLE f, void *sa, DWORD prot, DWORD hi, DWORD lo, const WCHAR16 *name)
 {
-	(void)sa; (void)prot; (void)name;
+	(void)sa; (void)prot;
 	if (f != INVALID_HANDLE) { tctx.lasterr = 6; return NULL; }
 	size_t n = ((size_t)hi << 32) | lo;
-	Obj *o = newobj(H_MAPPING); o->size = n;
+	pthread_mutex_lock(&g_lock);
+	Obj *o = named_find(name, H_MAPPING);
+	if (o) { o->refs++; tctx.lasterr = 183; pthread_mutex_unlock(&g_lock); return o; }
+	o = newobj(H_MAPPING); o->size = n;
 	o->mem = mmap(NULL, n, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
-	if (o->mem == MAP_FAILED) { free(o); return NULL; }
-	tctx.lasterr = 0; return o;
+	if (o->mem == MAP_FAILED) { free(o); pthread_mutex_unlock(&g_lock); return NULL; }
+	named_add(name, o); tctx.lasterr = 0; pthread_mutex_unlock(&g_lock); return o;
 }
-S(HANDLE, OpenFileMappingW, DWORD acc, BOOL inh, const WCHAR16 *name) { (void)acc; (void)inh; (void)name; tctx.lasterr = 2; return NULL; }
+S(HANDLE, OpenFileMappingW, DWORD acc, BOOL inh, const WCHAR16 *name)
+{
+	(void)acc; (void)inh; pthread_mutex_lock(&g_lock); Obj *o = named_find(name, H_MAPPING); if (o) o->refs++; pthread_mutex_unlock(&g_lock);
+	if (!o) tctx.lasterr = 2; return o;
+}
 S(void *, MapViewOfFile, HANDLE h, DWORD acc, DWORD hi, DWORD lo, size_t n)
 { (void)acc; (void)n; if (!isobj(h) || ((Obj *)h)->type != H_MAPPING) return NULL; return (uint8_t *)((Obj *)h)->mem + (((size_t)hi << 32) | lo); }
 S(BOOL, UnmapViewOfFile, const void *p) { (void)p; return TRUE; }

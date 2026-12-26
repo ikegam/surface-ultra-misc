@@ -10,7 +10,7 @@
 #  - "Windows (D off)" resolves to the hardware sink, which applies the volume after the
 #    chain; here only OFFSET is added and the set follows the hardware volume.
 set -u
-OFFSET=$(cat "$HOME/.config/surface-apo/offset_db" 2>/dev/null || echo 18)
+OFFSET=$(cat "$HOME/.config/surface-apo/offset_db" 2>/dev/null || echo 12)
 HW=alsa_output.platform-mtk_sdw_mc.HiFi__Speaker__sink
 PREF=$HOME/.config/surface-apo/preferred-sink
 # after a restart of the chain, go back to the chain output the user had chosen

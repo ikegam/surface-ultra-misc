@@ -71,8 +71,8 @@ between two audio periods. The choice is kept in `~/.config/surface-apo/d-profil
 
 The volume keys work as usual. `surface-apo-volume` hands the volume to the plugin. As on Windows, the gain
 is applied at the start of the Surface stage, after D, and the volume picks the volume-dependent EQ/DRC
-set. `~/.config/surface-apo/offset_db` (default 18) adds headroom: at the 50 % slider position you get the
-level of the full-scale chain, and above that the DRC and limiter hold the peaks. The hardware sink stays at
+set. `~/.config/surface-apo/offset_db` (default 12) adds headroom above the plain chain level: from about
+70 % of the slider up, the DRC and limiter hold the peaks. The hardware sink stays at
 100 %.
 
 ## Pieces

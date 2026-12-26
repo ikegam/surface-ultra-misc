@@ -59,7 +59,7 @@ gcc -O2 -ffixed-x18 -fPIC -shared -Wall -Wno-unused-parameter -Wno-misleading-in
 echo "== PipeWire chain, volume follower, services"
 for f in "$HERE"/pipewire/*.conf; do sed "s|@LIB@|$L|g" "$f" > "$FC/$(basename "$f")"; done
 install -m755 "$HERE/bin/surface-apo-volume" "$HERE/bin/d-profile" "$HOME/.local/bin/"
-[ -f "$C/offset_db" ] || echo 18 > "$C/offset_db"
+[ -f "$C/offset_db" ] || echo 12 > "$C/offset_db"
 install -m644 "$HERE"/systemd/*.service "$HOME/.config/systemd/user/"
 old=$HOME/.config/pipewire/pipewire.conf.d/surface-ultra-speaker.conf
 [ -f "$old" ] && mv "$old" "$old.disabled-by-windows-audio" && echo "   (disabled the older speaker filter; it goes away at the next PipeWire restart)"

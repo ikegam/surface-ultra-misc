@@ -1,0 +1,10 @@
+[Unit]
+Description=Feed the speaker volume to the Surface APO chain
+After=surface-apo.service
+PartOf=surface-apo.service
+[Service]
+ExecStart=%h/.local/bin/surface-apo-volume
+Restart=on-failure
+RestartSec=2
+[Install]
+WantedBy=surface-apo.service

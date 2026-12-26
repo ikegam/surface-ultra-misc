@@ -7,6 +7,13 @@ The camera lives in its own repository, [surface-ultra-camera](https://github.co
 
 Unofficial; not affiliated with Microsoft, NVIDIA or MediaTek. Tested on Omarchy (linux-omarchy 7.3-3 and 7.3.6-20; see [Kernel updates](#kernel-updates)).
 
+## Highlight: the Windows speaker sound
+
+**[`windows-audio/`](windows-audio/) is the biggest piece here.** It brings back the speaker sound of Windows: Microsoft's
+Surface APO chain re-implemented (EQ, volume-dependent loudness, 8-band DRC, band limiters), and your own D DLL
+running unchanged under Wine (surround and speaker virtualizer). Linux was about 15–19 dB short in the bass and 20 dB in
+the treble before; now it matches the Windows recording. Everything is read from your own Windows partition at install time.
+
 ## Credits
 
 This builds on teo-casares' work bringing Omarchy up on this machine:
@@ -30,6 +37,7 @@ Start there; the pieces below assume that setup.
 | [`keyboard/`](keyboard/) | Caps Lock lag; repeated keys through a key remapper | independent |
 | [`wifi-powersave/`](wifi-powersave/) | Wi-Fi power save on battery only | independent |
 | [`audio-jack/`](audio-jack/) | headphone jack detection | independent (upstream Realtek driver) |
+| [`windows-audio/`](windows-audio/) | **the Windows speaker sound: Surface APO chain (re-implemented) + your D DLL under Wine** | independent |
 | [`speaker-amp/`](speaker-amp/) | speakers: run the amps' DSP firmware and tuning from Windows | independent; works with their audio setup (UCM profile, `n1x-sdw-settle`) |
 | [`speaker-tuning/`](speaker-tuning/) | speakers: bass enhancer and limiter as a PipeWire filter (optional) | independent |
 | [`sdw-frame/`](sdw-frame/) | speakers, headphones and microphone at the same time (wider SoundWire frame) | **a patch to their `n1x-surface-audio`** (`soundwire-mtk`; the source is not copied here) |

@@ -1,0 +1,10 @@
+[Unit]
+Description=Surface Laptop Ultra speaker chain (Windows Surface APO, real D sink)
+After=pipewire.service wireplumber.service
+PartOf=pipewire.service
+[Service]
+Environment=XDG_CONFIG_HOME=%h/.config/surface-apo
+ExecStart=/usr/bin/pipewire -c filter-chain.conf
+Restart=on-failure
+[Install]
+WantedBy=pipewire.service

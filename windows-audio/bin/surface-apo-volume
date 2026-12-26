@@ -1,0 +1,74 @@
+#!/bin/bash
+# Feeds the volume the user controls to the surface_apo plugin, the way Windows feeds the
+# endpoint volume to the Surface APO (it picks the volume-dependent EQ/DRC sets).
+#
+# The volume keys (omarchy-audio-output-volume) move the sink that
+# omarchy-audio-output-sink resolves the default output to:
+#  - D sinks (approx and real) resolve to effect_input.surface_apo. Its own volume is not
+#    applied to the audio (capture.volumes), so it is applied here, at the start of the
+#    Surface chain (after D, as in the Windows EFX), plus OFFSET dB.
+#  - "Windows (D off)" resolves to the hardware sink, which applies the volume after the
+#    chain; here only OFFSET is added and the set follows the hardware volume.
+set -u
+OFFSET=$(cat "$HOME/.config/surface-apo/offset_db" 2>/dev/null || echo 18)
+HW=alsa_output.platform-mtk_sdw_mc.HiFi__Speaker__sink
+PREF=$HOME/.config/surface-apo/preferred-sink
+# after a restart of the chain, go back to the chain output the user had chosen
+( sleep 8; p=$(cat "$PREF" 2>/dev/null); d=$(pactl get-default-sink 2>/dev/null)
+  if [ -n "$p" ] && [ "$d" != "$p" ] && { [ "$d" = "$HW" ] || [ -z "$d" ]; } && pactl list short sinks | grep -q "	$p	"; then
+	pactl set-default-sink "$p"
+	# move app streams (not the chain's own streams) from the bare speaker to the chain
+	h=$(pactl list short sinks | awk -v n="$HW" '$2==n{print $1}')
+	LC_ALL=C pactl list sink-inputs | awk -v h="$h" '
+		/^Sink Input #/ { id = substr($3, 2); sink = ""; app = 0 }
+		/^[[:space:]]*Sink:/ { sink = $2 }
+		/application.name = / { app = 1 }
+		/node.name = "(effect_output|d|tap_for)/ { app = -1 }
+		/^[[:space:]]*$/ { if (sink == h && app == 1) print id; sink = "" }
+		END { if (sink == h && app == 1) print id }' | while read -r i; do pactl move-sink-input "$i" "$p" 2>/dev/null; done
+  fi ) &
+node() { pw-cli ls Node 2>/dev/null | grep -B10 'node.name = "effect_input.surface_apo"' | grep -oP '^\s*id \K[0-9]+' | head -1; }
+voldb() {
+	[ "$(LC_ALL=C pactl get-sink-mute "$1" 2>/dev/null)" = "Mute: yes" ] && { echo -144; return; }
+	LC_ALL=C pactl get-sink-volume "$1" 2>/dev/null | grep -oP '/\s*\K-?(inf|[0-9.]+)(?= dB)' | head -1 | sed 's/^-inf$/-144/'
+}
+last=
+update() {
+	local def ctl db pre vol id
+	def=$(pactl get-default-sink 2>/dev/null)
+	case "$def" in effect_input.surface_apo|effect_input.D_*|d_real) ;; *) return ;; esac
+	[ "$(cat "$PREF" 2>/dev/null)" = "$def" ] || echo "$def" > "$PREF"
+	pactl get-sink-volume d_tap 2>/dev/null | grep -q ' 100% ' || pactl set-sink-volume d_tap 100% 2>/dev/null
+	ctl=$(omarchy-audio-output-sink 2>/dev/null)
+	db=$(voldb "$ctl"); [ -n "$db" ] || return
+	if [ "$ctl" = "$HW" ]; then
+		pre=$OFFSET
+	else
+		pre=$(awk -v d="$db" -v o="$OFFSET" 'BEGIN { printf "%.2f", (d <= -144) ? -144 : d + o }')
+		pactl get-sink-volume $HW 2>/dev/null | grep -q ' 100% ' || pactl set-sink-volume $HW 100% 2>/dev/null
+	fi
+	vol=$(awk -v d="$db" -v o="$OFFSET" 'BEGIN { printf "%.2f", (d <= -144) ? -144 : d + o }')
+	id=$(node); [ -n "$id" ] || return
+	[ "$id:$vol:$pre" = "$last" ] && return
+	pw-cli s "$id" Props "{ params = [ \"apo:volume_db\" $vol \"apo:pre_gain_db\" $pre ] }" >/dev/null 2>&1 && last=$id:$vol:$pre
+}
+# The chain's filter-chain module goes away when the speaker card is rebuilt (amp power
+# cycle, resume). Bring it back.
+watchdog() {
+	while sleep 5; do
+		if pactl list short sinks 2>/dev/null | grep -q 'HiFi__Speaker__sink' &&
+		   ! pactl list short sinks 2>/dev/null | grep -q 'effect_input.surface_apo'; then
+			sleep 3
+			pactl list short sinks 2>/dev/null | grep -q 'effect_input.surface_apo' && continue
+			def=$(pactl get-default-sink 2>/dev/null)
+			systemctl --user restart surface-apo.service; sleep 4
+			systemctl --user start surface-apo-volume.service d-real.service; sleep 6
+			[ -n "$def" ] && pactl set-default-sink "$def" 2>/dev/null
+		fi
+	done
+}
+watchdog &
+update
+pactl subscribe 2>/dev/null | while read -r l; do
+	case "$l" in *"on sink "*|*"on server"*|*"on sink-input"*) update ;; esac
+done

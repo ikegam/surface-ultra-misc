@@ -85,7 +85,11 @@ info "$(printf '%s' "$st" | paste -sd'|')"
 fc=$(cat /sys/module/soundwire_mtk/parameters/frame_cols 2>/dev/null)
 [ "${fc:-0}" = 4 ] && ok "SoundWire frame 48x4 (speakers + headphones + mic at once)" || wn "SoundWire frame_cols=${fc:-unset} (only two streams at once)"
 pactl list short sinks 2>/dev/null | grep -q HiFi__Speaker__sink && ok "speaker sink" || ng "no speaker sink (card profile off?)"
-pactl list short sinks 2>/dev/null | grep -q surface_ultra_speaker && ok "speaker filter (bass + limiter)" || wn "speaker filter missing"
+sinks=$(pactl list short sinks 2>/dev/null | cut -f2)
+if grep -qx effect_input.surface_apo <<<"$sinks"; then
+	ok "speaker chain: Windows Surface APO$(grep -qx d_real <<<"$sinks" && echo ' + real D') (default: $(pactl get-default-sink 2>/dev/null))"
+elif grep -q surface_ultra_speaker <<<"$sinks"; then ok "speaker filter (bass + limiter)"
+else wn "speaker filter missing"; fi
 pactl list short sources 2>/dev/null | grep -q HiFi__Mic__source && ok "internal microphone" || wn "no internal microphone source"
 p0=$(boot_log -g "stuck in PS0" | wc -l); [ "$p0" = 0 ] && ok "no amp stuck in PS0 this boot" || wn "$p0 amp stuck-in-PS0 events this boot (auto-recovered)"
 

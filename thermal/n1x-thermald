@@ -10,6 +10,8 @@ The ladder throttles the CPU first and the GPU last, because the GPU running LLM
 this machine is for. The GPU is always capped at GPU_MAX (2400 MHz): measured with ds4,
 that costs no decode speed (23.0 t/s either way) and saves ~15 W against the default
 2515 MHz boost. Below that, 1800 MHz costs 5 % decode for -6 W, 1400 MHz 11 % for -10 W.
+On battery the cap is GPU_DC_MAX (600 MHz): Chrome's hardware video decode otherwise pulls the
+GPU to P0 at 2340 MHz (YouTube 27.3 W on battery against 20.9 W at 600 MHz, playback smooth).
 See README.md in this directory for where the Windows numbers come from.
 
 Profiles (/etc/n1x-thermald.conf, `profile = performance` or `standard`, re-read live):
@@ -56,6 +58,7 @@ SUSPEND_HOLD = 3                         # consecutive samples at the suspend th
 
 GPU_MAX = 2400                  # MHz, always: no decode loss, -15 W
 GPU_HOT = 1000                  # MHz while HOT
+GPU_DC_MAX = 600                # MHz on battery: video decode needs no more, -4 W while it runs
 # (CPU cap as a fraction of max frequency, GPU max MHz), least to most throttled
 LADDER = [(1.0, GPU_MAX), (0.8, GPU_MAX), (0.6, GPU_MAX), (0.4, GPU_MAX),
           (0.4, 2100), (0.4, 1800), (0.4, 1400), (0.4, 1000)]
@@ -308,6 +311,8 @@ def main():
                 elif over < -UNDER_MARGIN and level > 0 and now - last_step >= STEP_UP_HOLD:
                     level, last_step, reason = level - 1, now, "up"
             cpu_cap, gpu_max = LADDER[level]
+        if not ac:
+            gpu_max = min(gpu_max, GPU_DC_MAX)
 
         if dry or reason:
             gw = gpu.power()

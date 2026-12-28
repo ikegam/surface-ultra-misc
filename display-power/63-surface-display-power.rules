@@ -1,0 +1,2 @@
+# Surface Laptop Ultra: switch the panel's refresh rate and VRR when AC is plugged or unplugged.
+SUBSYSTEM=="power_supply", KERNEL=="ADP1", ACTION=="change", RUN+="/usr/local/sbin/surface-display-power-trigger"

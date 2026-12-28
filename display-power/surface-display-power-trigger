@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run by udev when AC is plugged or unplugged: start surface-display-power.service in every user session.
+for u in $(loginctl list-users --no-legend | awk '{print $2}'); do
+	systemctl --user -M "$u@" start --no-block surface-display-power.service 2>/dev/null
+done
+exit 0

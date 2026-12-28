@@ -37,6 +37,8 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`nvme-s2idle/`](nvme-s2idle/) | サスペンドで SSD を止める。止めないと、Linux 7.3.6 以降は毎回スリープ中に約 13 W 使う | 独立(起動時の指定と、Omarchy のカーネルに提案中のパッチ) |
 | [`keyboard/`](keyboard/) | Caps Lock の遅れ、キー再マップでの連打 | 独立 |
 | [`wifi-powersave/`](wifi-powersave/) | バッテリー時だけ Wi-Fi の省電力 | 独立 |
+| [`display-power/`](display-power/) | 内蔵パネルをバッテリー時は 60 Hz + VRR、AC では 120 Hz に | 独立 |
+| [`chrome-video/`](chrome-video/) | Chrome でハードウェア動画デコード(フラグ 2 つ) | `thermal/` のバッテリー時 GPU 制限と組み合わせて使う |
 | [`audio-jack/`](audio-jack/) | ヘッドホンジャックの検出 | 独立(上流の Realtek ドライバ) |
 | [`windows-audio/`](windows-audio/) | **Windows のスピーカーの音:Surface APO の処理(作り直し)+ あなたの Windows にある D(空間オーディオ)の DLL を直接実行** | 独立 |
 | [`speaker-amp/`](speaker-amp/) | スピーカー: Windows のアンプ DSP ファームとチューニングで鳴らす | 独立。teo さんの音声環境(UCM プロファイル、`n1x-sdw-settle`)と組み合わせて動く |

@@ -15,7 +15,8 @@ profile allows more than Windows (80 W, skin 52 C), the `standard` profile uses 
   this machine is used for): CPU `scaling_max_freq` 100 / 80 / 60 / 40 % of each cluster's maximum, then the GPU
   max clock (`nvidia-smi -lgc`) 2400 / 2100 / 1800 / 1400 / 1000 MHz. The GPU is always capped at 2400 MHz:
   measured with an LLM decode, that costs no speed and saves ~15 W against the 2515 MHz boost (1800 MHz: -5 %
-  decode, -6 W; 1400 MHz: -11 %, -10 W). A PI loop on the skin temperature (VTS1 = `surface_thermal` temp9;
+  decode, -6 W; 1400 MHz: -11 %, -10 W). On battery the cap is 600 MHz: Chrome's hardware video decode otherwise
+  pulls the GPU to 2340 MHz (YouTube on battery 27.3 W, at 600 MHz 20.9 W, playback smooth). A PI loop on the skin temperature (VTS1 = `surface_thermal` temp9;
   secondary = temp12) lowers the budget.
 - **Profiles** (`/etc/n1x-thermald.conf`, re-read live; `sudo n1x-thermald --profile NAME` writes it):
 

@@ -1,2 +1,4 @@
 # Surface Laptop Ultra: Wi-Fi power save on battery only.
-SUBSYSTEM=="power_supply", KERNEL=="ADP1", ACTION=="change", RUN+="/usr/local/sbin/surface-wifi-powersave"
+# Omarchy's 99-omarchy-wifi-powersave.rules forces power save off on battery for radios it
+# has not verified (the MT7925 among them) from a systemd-run job, so run ours 3 s later.
+SUBSYSTEM=="power_supply", KERNEL=="ADP1", ACTION=="change", RUN+="/usr/bin/systemd-run --no-block --collect --on-active=3 /usr/local/sbin/surface-wifi-powersave"

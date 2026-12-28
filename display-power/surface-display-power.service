@@ -1,0 +1,10 @@
+[Unit]
+Description=Surface Laptop Ultra: panel refresh rate and VRR for the power source
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/surface-display-power
+
+[Install]
+WantedBy=graphical-session.target

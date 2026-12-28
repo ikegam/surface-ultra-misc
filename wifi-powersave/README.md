@@ -9,6 +9,10 @@ Omarchy turns Wi-Fi power save off for good (NetworkManager `wifi.powersave=2`).
 runs it when AC is plugged or unplugged, and a NetworkManager dispatcher script runs it again after a connection
 comes up (NetworkManager resets the setting then).
 
+Omarchy's own `99-omarchy-wifi-powersave.rules` also runs on every plug change and switches power save off on battery
+for radios it has not verified, the MT7925 among them. The udev rule therefore runs `surface-wifi-powersave` 3 s
+later through `systemd-run`, so it has the last word.
+
 ```
 cd wifi-powersave
 sudo ./install.sh      # applies at once; needs iw

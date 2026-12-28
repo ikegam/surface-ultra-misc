@@ -1,0 +1,13 @@
+#!/bin/sh
+# Surface Laptop Ultra: the built-in panel runs at 60 Hz with VRR on battery and at 120 Hz without VRR on AC.
+# Runs in the user's session (surface-display-power.service), started by udev on plug changes and at login.
+ac=$(cat /sys/class/power_supply/ADP1/online 2>/dev/null || echo 1)
+if [ "$ac" = 1 ]; then rate=120; vrr=0; else rate=60; vrr=1; fi
+cur=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.name == "eDP-1") | "\(.refreshRate | round) \(.scale) \(.x)x\(.y)"')
+[ -n "$cur" ] || exit 0
+set -- $cur
+# A mode change is a modeset; skip it when the panel already runs at the wanted rate.
+if [ "$1" != "$rate" ]; then
+	hyprctl eval "hl.monitor({ output = \"eDP-1\", mode = \"3270x2180@$rate\", position = \"$3\", scale = $2 })" >/dev/null
+fi
+hyprctl eval "hl.config({ misc = { vrr = $vrr } })" >/dev/null

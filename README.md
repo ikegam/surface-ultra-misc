@@ -38,6 +38,7 @@ Start there; the pieces below assume that setup.
 | [`wifi-powersave/`](wifi-powersave/) | Wi-Fi power save on battery only | independent |
 | [`display-power/`](display-power/) | Built-in panel at 60 Hz + VRR on battery, 120 Hz on AC | independent |
 | [`chrome-video/`](chrome-video/) | Hardware video decode in Chrome (two flags) | pairs with the battery GPU cap in `thermal/` |
+| [`power-notes/`](power-notes/) | Battery measurements and open power leads (notes) | — |
 | [`audio-jack/`](audio-jack/) | headphone jack detection | independent (upstream Realtek driver) |
 | [`windows-audio/`](windows-audio/) | **the Windows speaker sound: Surface APO chain (re-implemented) + your own copy of D's spatial-audio DLL run natively** | independent |
 | [`speaker-amp/`](speaker-amp/) | speakers: run the amps' DSP firmware and tuning from Windows | independent; works with their audio setup (UCM profile, `n1x-sdw-settle`) |

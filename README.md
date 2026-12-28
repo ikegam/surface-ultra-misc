@@ -7,6 +7,18 @@ The camera lives in its own repository, [surface-ultra-camera](https://github.co
 
 Unofficial; not affiliated with Microsoft, NVIDIA or MediaTek. Tested on Omarchy (linux-omarchy 7.3-3 and 7.3.6-20; see [Kernel updates](#kernel-updates)).
 
+## Before updating the firmware (UEFI)
+
+**Surface firmware updates cannot be rolled back. Read [`firmware/`](firmware/README.md#behaviour-by-uefi-version) first.**
+It has a table of what each UEFI version did for Linux and how to apply an update on a dual-boot machine
+(Secure Boot must be on while Windows applies the capsules). In short, as of 2026-12-29:
+
+- **8.53.1 + SAM 6.68.146 (latest): recommended.** Linux boots, no failed sleep in the first 27, the fan stops at idle.
+  No public report says "don't update".
+- 8.29.0: works, but sleeps longer than about 10 h did not come back (`wake-timer/` works around it).
+- 7.3.0: lid-closed sleep on battery died 4 of 4 times.
+- Every version: boot through GRUB (Limine resets the machine on 7.1.0 and 8.29.0); the NPU still does not answer.
+
 ## Highlight: the Windows speaker sound
 
 **[`windows-audio/`](windows-audio/) is the biggest piece here.** It brings back the speaker sound of Windows: Microsoft's

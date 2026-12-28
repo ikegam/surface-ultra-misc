@@ -53,7 +53,7 @@ sudo ./snapshot.sh ~/fw/after     # 更新のあとに
 | スピーカー(`speaker-amp/`) | | | アンプ DSP とチューニングが動く | 動く。ACPI 初期化テーブル(オプトイン)は相変わらずビリつく。アンプの「PS0 で止まる」は自動回復 |
 | `Failed to get value: 6100000` | | 0 | 1回の起動で9回 | 1回の起動で ~30回(害なし) |
 | カメラ | | 動く | 動く | 動く |
-| NPU(DLA) | | 応答なし | 応答なし | 未確認 |
+| NPU(DLA) | | 応答なし | 応答なし | 応答なし(12-28) |
 
 補足:
 - 7.1.0 と、そのファン・s2idle の記述は、[omarchy discussion #15885](https://github.com/omacom/omarchy/discussions/15885)

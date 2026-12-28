@@ -53,7 +53,7 @@ Rollback is not possible, so read this before updating.
 | Speakers (`speaker-amp/`) | | | amp DSP + tuning work | work; ACPI init table (opt-in) still buzzes; amp "stuck in PS0" auto-recovers |
 | `Failed to get value: 6100000` | | 0 | 9 per boot | ~30 per boot (harmless) |
 | Camera | | works | works | works |
-| NPU (DLA) | | no answer | no answer | not retested |
+| NPU (DLA) | | no answer | no answer | no answer (12-28) |
 
 Notes:
 - 7.1.0 and the fan/s2idle notes for it are from teo-casares' reports in

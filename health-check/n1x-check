@@ -76,7 +76,17 @@ if systemctl is-active -q n1x-thermald; then
 else ng "n1x-thermald not running"; fi
 
 sec "Audio"
-st=$("$MISC/speaker-amp/status.sh" 2>/dev/null)
+# read the amp controls directly, so this also works when copied to ~/.local/bin
+ampst() {
+	local card n get
+	card=$(grep -l mt8901 /proc/asound/card*/id 2>/dev/null | head -1 | sed 's#.*/card\([0-9]*\)/id#\1#')
+	[ -n "$card" ] || { echo "no mt8901 sound card"; return; }
+	for n in 1 2; do
+		get() { amixer -c "$card" cget name="rt1320-$n $1" 2>/dev/null | sed -n 's/^ *: values=//p'; }
+		echo "rt1320-$n: DSP FW $(get 'DSP FW Update'), tuning $(get 'RAE Update'), gain $(get 'FU21 Playback Volume')"
+	done
+}
+st=$(ampst)
 on=$(printf '%s\n' "$st" | grep -c "DSP FW on, tuning on")
 if [ "$on" = 2 ]; then ok "both RT1320 amps: DSP FW and tuning on"
 elif pactl list short sink-inputs 2>/dev/null | grep -q .; then wn "amps not both on (DSP loads when playback stops): $(printf '%s' "$st" | paste -sd' ')"

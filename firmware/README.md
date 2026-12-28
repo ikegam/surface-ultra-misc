@@ -35,6 +35,35 @@ tables (plus a DSDT/SSDT disassembly), dmesg, modules, packages and DKMS state. 
 firmware and ESRT versions that changed and the ACPI tables that are new or different. The snapshots
 contain your firmware's ACPI tables: keep them local.
 
+## Behaviour by UEFI version
+
+What each firmware did for Linux, on this machine and in public reports (Microsoft's list:
+[Surface Laptop Ultra update history](https://support.microsoft.com/en-US/surface/updates/surface-laptop-ultra-update-history)).
+Rollback is not possible, so read this before updating.
+
+| | 7.1.0 (factory) | 7.3.0 (200.0.7.0) | 8.29.0 (200.0.9.0) | 8.53.1 + SAM 6.68.146 (200.0.12.0 + 200.0.13.0) |
+|---|---|---|---|---|
+| Released | shipped | 2026-10-22 | 2026-11-12 | 2026-12-10 / 12-16 |
+| Microsoft's notes | | long reboots, flicker, unexpected restarts | speaker crackle/silence after sleep, camera stops, USB4 docks, storage speed | frequent shutdowns, OpenBLAS restarts, ghosting, left speaker after hibernate; SAM: unexpected restarts |
+| Linux boot (GRUB) | OK (Limine resets the machine) | OK | OK (Limine still resets) | OK |
+| s2idle | works with NVIDIA S0ix (teo) | lid-closed sleep entered **on battery died 4/4** (11-13); AC OK | battery sleeps OK; **sleeps longer than ~10 h never came back** → `wake-timer/` wakes every 2 h | no failure in the first 27 sleeps (wake-timer still on, long sleep not retested) |
+| Sleep drain on battery | | (not logged) | 0.71 %/h (323 h) | 0.82 %/h (40 h, incl. 2-hourly wakes) |
+| Hot sleep (SoC keeps waking) | | | 10 of 332 sleeps (kernel NVMe cause fixed 12-01, rare cases remain; `wake-timer/` guard) | 0 of 27 |
+| Fan | EC loop up to ~3300 rpm (teo) | always ~1330 rpm | always ~1330 rpm | **stops at idle**; starts late under load (SoC ~98 °C), then up to ~2900 rpm |
+| Speakers (`speaker-amp/`) | | | amp DSP + tuning work | work; ACPI init table (opt-in) still buzzes; amp "stuck in PS0" auto-recovers |
+| `Failed to get value: 6100000` | | 0 | 9 per boot | ~30 per boot (harmless) |
+| Camera | | works | works | works |
+| NPU (DLA) | | no answer | no answer | not retested |
+
+Notes:
+- 7.1.0 and the fan/s2idle notes for it are from teo-casares' reports in
+  [omarchy discussion #15885](https://github.com/omacom/omarchy/discussions/15885); this machine started on 7.3.0.
+- On 8.29.0 one Ubuntu user's built-in keyboard and touchpad did not work (SAM UART timeout,
+  [linux-surface#2395](https://github.com/linux-surface/linux-surface/issues/2395)); the cause there was the UART clock,
+  not the firmware. Here the keyboard works on all versions.
+- No public Linux report about 8.53.1 or SAM 6.68.146 was found (2026-12-28). Nobody reports "don't update".
+- The battery and hot-sleep numbers come from `sleep-debug/` logs (sleeps of 1 h or more, battery only).
+
 ## History on this machine
 
 ### 2026-11-14: 200.0.9.0 (UEFI 8.29.0)

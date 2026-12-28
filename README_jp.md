@@ -47,6 +47,7 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`sdw-frame/`](sdw-frame/) | スピーカー、ヘッドホン、マイクを同時に使う(SoundWire のフレームを広げる) | **teo さんの `n1x-surface-audio` へのパッチ**(`soundwire-mtk`。ソースはコピーしていない) |
 | [`gpu-power/`](gpu-power/) | NVIDIA の電力管理(nvidia-powerd、RATED_TDP)の調査メモと診断ツール | 独立 |
 | [`firmware/`](firmware/) | デュアルブートでの Surface のファームウェア更新の当て方、変更を調べるツール、更新ごとの Linux への影響の記録 | 独立 |
+| [`lid/`](lid/) | AC で蓋を閉じたら画面だけ消して動き続ける(バッテリー時はスリープ) | 独立 |
 | [`health-check/`](health-check/) | `n1x-check`:Surface 特有の部分(モジュール、オーディオ、カメラ、スリープ、センサー)を1つのコマンドで確かめる | 独立 |
 
 ## カーネルの更新

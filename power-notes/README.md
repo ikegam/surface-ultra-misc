@@ -47,6 +47,11 @@ open. Kernel 7.3.8-26-omarchy, UEFI 8.53.1 / SAM 6.68.146, NVIDIA 620.85.02 (PR 
 
 ## Open leads
 
-1. Power the idle xHCI / USB4 controllers off through SSPM SCMI, the way the PEP table asks (expected 1–2 W).
-2. Keep the GPU out of P0 during video decode on battery (PowerMizer registry keys; needs a driver reload).
+1. ~~Power the idle xHCI controllers off~~: measured 2026-12-29 on battery, unbinding the three idle xHCI controllers
+   (USB0–2: IPPC and PHY off, Power Wrap released) changed nothing beyond noise (19.4 W → 21.2 W → 20.6 W after
+   rebinding). NVIDIA's xhci-mtk-v2 keeps runtime PM off on purpose, and Omarchy keeps the USB4 routers powered
+   because the SSPM does not restore them. Not where the remaining watts are.
+2. ~~Keep the GPU out of P0 with PowerMizer~~: tried 2026-12-29 (`NVreg_RegistryDwords="PowerMizerEnable=0x1;
+   PerfLevelSrc=0x2222;PowerMizerDefault=0x3;PowerMizerDefaultAC=0x3"`). The keys reach the driver, but GSP then keeps
+   the GPU in P0 at ~280 MHz even when idle (2.4 W) instead of P8 (1.2–1.5 W). Worse; reverted.
 3. Report the Wi-Fi power save override to Omarchy.

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Lid switch for the Surface Laptop Ultra (bound in ~/.config/hypr/bindings.lua).
+# On AC, logind ignores the lid (Omarchy's 30-lid-external-power.conf), so the machine keeps
+# running: Omarchy locks it and, without an external display, we switch the built-in panel off.
+# On battery logind still suspends. Opening the lid turns the panel back on.
+case "$1" in
+close)
+	omarchy-system-lid-close
+	if ! omarchy-hyprland-monitor-external-active 2>/dev/null; then
+		hyprctl dispatch 'hl.dsp.dpms({ action = "disable", monitor = "eDP-1" })' >/dev/null 2>&1
+	fi
+	;;
+open)
+	hyprctl dispatch 'hl.dsp.dpms({ action = "enable", monitor = "eDP-1" })' >/dev/null 2>&1
+	omarchy-system-lid-open
+	;;
+esac

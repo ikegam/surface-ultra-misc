@@ -49,6 +49,11 @@
 
 ## 残りの手がかり
 
-1. 使っていない xHCI / USB4 コントローラーを、PEP 表のとおり SSPM の SCMI 経由で電源オフする(見込み 1〜2 W)。
-2. バッテリー時、動画デコード中も GPU を P0 に上げない(PowerMizer のレジストリ設定。ドライバの再読み込みが必要)。
+1. ~~使っていない xHCI コントローラーの電源オフ~~: 2026-12-29 にバッテリーで測定。何もつながっていない xHCI 3 つ
+   (USB0〜2)をドライバから切り離しても(IPPC と PHY を停止、Power Wrap を解放)、ノイズ以上の差は出ませんでした
+   (19.4 W → 21.2 W → つなぎ直して 20.6 W)。NVIDIA の xhci-mtk-v2 はランタイム PM をわざと無効にしており、Omarchy は
+   SSPM が元に戻さないため USB4 ルーターを常時オンにしています。残りの電力はここではありません。
+2. ~~PowerMizer で GPU を P0 に上げない~~: 2026-12-29 に試しました(`NVreg_RegistryDwords="PowerMizerEnable=0x1;
+   PerfLevelSrc=0x2222;PowerMizerDefault=0x3;PowerMizerDefaultAC=0x3"`)。設定はドライバに届きますが、GSP は待機中でも
+   GPU を P0・約 280 MHz(2.4 W)に置くようになり、P8(1.2〜1.5 W)に下りなくなりました。逆効果なので戻しました。
 3. Wi-Fi 省電力の上書きを Omarchy に報告する。

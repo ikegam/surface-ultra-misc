@@ -7,8 +7,8 @@
 #  - "Windows + D" (surface_d) resolves to itself. Its own volume is not applied to the
 #    audio (capture.volumes), so it is applied here, at the start of the Surface stage
 #    (after D, as in the Windows EFX), plus OFFSET dB.
-#  - "Windows, no D" resolves to the hardware sink, which applies the volume after the
-#    chain; here only OFFSET is added and the set follows the hardware volume.
+#  - "Windows, no D" (effect_input.surface_apo) works the same way.
+#  The hardware sink is pinned to 100% while either chain is selected.
 set -u
 OFFSET=$(cat "$HOME/.config/surface-apo/offset_db" 2>/dev/null || echo 12)
 HW=alsa_output.platform-mtk_sdw_mc.HiFi__Speaker__sink
@@ -23,7 +23,7 @@ PREF=$HOME/.config/surface-apo/preferred-sink
 		/^Sink Input #/ { id = substr($3, 2); sink = ""; app = 0 }
 		/^[[:space:]]*Sink:/ { sink = $2 }
 		/application.name = / { app = 1 }
-		/node.name = "(effect_output|spk_d|tap_for)/ { app = -1 }
+		/node.name = "(effect_output|spk_d|spk_apo|tap_for)/ { app = -1 }
 		/^[[:space:]]*$/ { if (sink == h && app == 1) print id; sink = "" }
 		END { if (sink == h && app == 1) print id }' | while read -r i; do pactl move-sink-input "$i" "$p" 2>/dev/null; done
   fi ) &
@@ -35,9 +35,7 @@ voldb() {
 }
 last=
 prev=
-# Switching between the two chains changes which sink holds the user's volume (surface_d with
-# D, the hardware sink without; the hardware sink is pinned to 100% while D is selected).
-# Carry the level across so the switch neither jumps to 100% nor goes silent.
+# Each chain sink holds its own volume; carry the level across a switch so it does not jump.
 carry() {
 	local from=$1 to=$2 v
 	v=$(LC_ALL=C pactl get-sink-volume "$from" 2>/dev/null | grep -oP '\d+(?=%)' | head -1)
@@ -48,9 +46,9 @@ update() {
 	def=$(pactl get-default-sink 2>/dev/null)
 	case "$def" in effect_input.surface_apo|surface_d) ;; *) prev=$def; return ;; esac
 	if [ "$prev" = surface_d ] && [ "$def" = effect_input.surface_apo ]; then
-		carry surface_d "$HW"
+		carry surface_d effect_input.surface_apo
 	elif [ "$prev" = effect_input.surface_apo ] && [ "$def" = surface_d ]; then
-		carry "$HW" surface_d
+		carry effect_input.surface_apo surface_d
 	fi
 	prev=$def
 	[ "$(cat "$PREF" 2>/dev/null)" = "$def" ] || echo "$def" > "$PREF"

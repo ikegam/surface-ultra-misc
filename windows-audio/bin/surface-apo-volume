@@ -34,10 +34,25 @@ voldb() {
 	LC_ALL=C pactl get-sink-volume "$1" 2>/dev/null | grep -oP '/\s*\K-?(inf|[0-9.]+)(?= dB)' | head -1 | sed 's/^-inf$/-144/'
 }
 last=
+prev=
+# Switching between the two chains changes which sink holds the user's volume (surface_d with
+# D, the hardware sink without; the hardware sink is pinned to 100% while D is selected).
+# Carry the level across so the switch neither jumps to 100% nor goes silent.
+carry() {
+	local from=$1 to=$2 v
+	v=$(LC_ALL=C pactl get-sink-volume "$from" 2>/dev/null | grep -oP '\d+(?=%)' | head -1)
+	[ -n "$v" ] && pactl set-sink-volume "$to" "$v%" 2>/dev/null
+}
 update() {
 	local def ctl db pre vol ids id
 	def=$(pactl get-default-sink 2>/dev/null)
-	case "$def" in effect_input.surface_apo|surface_d) ;; *) return ;; esac
+	case "$def" in effect_input.surface_apo|surface_d) ;; *) prev=$def; return ;; esac
+	if [ "$prev" = surface_d ] && [ "$def" = effect_input.surface_apo ]; then
+		carry surface_d "$HW"
+	elif [ "$prev" = effect_input.surface_apo ] && [ "$def" = surface_d ]; then
+		carry "$HW" surface_d
+	fi
+	prev=$def
 	[ "$(cat "$PREF" 2>/dev/null)" = "$def" ] || echo "$def" > "$PREF"
 	ctl=$(omarchy-audio-output-sink 2>/dev/null)
 	db=$(voldb "$ctl"); [ -n "$db" ] || return

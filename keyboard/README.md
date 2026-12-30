@@ -1,4 +1,4 @@
-# keyboard: Caps Lock lag
+# keyboard: Caps Lock lag, backlight
 
 (日本語: [README_jp.md](README_jp.md))
 
@@ -19,3 +19,20 @@ ms), only about 15 ms before the next key press (cause under investigation; the 
 suspected). A raw capture of the keyboard had no press shorter than 20 ms, but keyd's virtual keyboard showed several
 3-17 ms presses, which looked like repeated keys. Do remaps such as Caps→Ctrl with Hyprland (`kb_options =
 ctrl:nocaps`, key bindings) instead of keyd.
+
+## Backlight
+
+`surface-kbd-backlight` (systemd service) exposes the keyboard backlight as the LED `surface::kbd_backlight`
+(levels 0-3, so brightness keys and `brightnessctl` work). It talks to the keyboard's hidraw node only (HID
+045E:0CC7, reports 0xD5/0xD6) and never grabs the keyboard.
+
+- **Idle off**: dark after 30 s without a key press, back on at the next key (~0.3 W).
+- **Re-send after resume and lid open**: after s2idle, and after a lid close without suspend (on AC the lid only
+  turns the panel off, see [`lid/`](../lid/)), the firmware keeps its level but leaves the LEDs dark, and the
+  backlight key does not bring them back. The service writes 0 and then the level again, which does.
+
+```
+cd keyboard
+sudo ./install-backlight.sh
+sudo ./uninstall-backlight.sh
+```

@@ -1,0 +1,223 @@
+#!/usr/bin/python3 -I
+# Surface Laptop Ultra (MSHW0794, HID 045E:0CC7) keyboard backlight bridge.
+#
+# The keyboard exposes the HID Consumer "Keyboard Backlight Set Level" usage (0x7B):
+#   output report 0xD5 = [0xD5, level]   set level
+#   feature report 0xD6 = [0xD6, level]  current level
+#   feature report 0xD5 = [0xD5, l0..l3] supported levels (0,3,6,12)
+#   input report 0xD5 bit0 (usage 0x515) = backlight key/level-change event
+# The kernel has no generic driver for these usages, so no LED class device appears.
+# This daemon creates one with uleds ("surface::kbd_backlight", brightness 0..N-1
+# indexing the supported levels) and forwards writes to hidraw. It only reads/writes
+# reports on the hidraw node; it never grabs or rebinds the keyboard.
+#
+# After s2idle resume the keyboard firmware keeps its level (feature 0xD6) but leaves
+# the LEDs dark, and the backlight key alone does not bring them back (2026-11-17).
+# A host write (0, then the level) does, so the daemon repeats it after each resume,
+# detected as a jump between CLOCK_BOOTTIME and CLOCK_MONOTONIC.
+# The same dark state follows a lid close without suspend (on AC the lid only turns the
+# panel off; seen 2026-12-30 after a night lid-closed), so the re-send also runs on
+# lid open, read from the "Lid Switch" input device (EV_SW / SW_LID).
+#
+# Idle off (2026-11-18, ~0.3 W): after IDLE_S without a keyboard input report the
+# backlight goes dark, and the next report brings the level back. Only the arrival
+# time of reports is used, never their contents. The touchpad is a separate device and
+# does not count.
+import array, fcntl, os, select, struct, sys, time
+
+VID, PID = 0x045E, 0x0CC7
+LED_NAME = b"surface::kbd_backlight"
+DEFAULT_LEVELS = [0, 3, 6, 12]
+IDLE_S = 30
+
+def IOC(d, t, nr, size): return (d << 30) | (size << 16) | (ord(t) << 8) | nr
+def HIDIOCGFEATURE(n): return IOC(3, 'H', 0x07, n)
+
+def log(*a): print(*a, flush=True)
+
+def find_hidraw():
+    for name in sorted(os.listdir("/sys/class/hidraw")):
+        try:
+            with open(f"/sys/class/hidraw/{name}/device/uevent") as f:
+                ue = f.read()
+        except OSError:
+            continue
+        for line in ue.splitlines():
+            if line.startswith("HID_ID="):
+                bus, v, p = line[7:].split(":")
+                if int(v, 16) == VID and int(p, 16) == PID:
+                    return "/dev/" + name
+    return None
+
+def get_feature(fd, rid, n):
+    buf = array.array('B', [rid] + [0] * (n - 1))
+    fcntl.ioctl(fd, HIDIOCGFEATURE(n), buf, True)
+    return buf.tolist()
+
+def find_lid():
+    for name in sorted(os.listdir("/sys/class/input")):
+        if not name.startswith("event"): continue
+        try:
+            with open(f"/sys/class/input/{name}/device/name") as f:
+                if f.read().strip() == "Lid Switch": return "/dev/input/" + name
+        except OSError:
+            continue
+    return None
+
+def suspended_ns():
+    return time.clock_gettime_ns(time.CLOCK_BOOTTIME) - time.clock_gettime_ns(time.CLOCK_MONOTONIC)
+
+def main():
+    dev = None
+    for _ in range(60):
+        dev = find_hidraw()
+        if dev: break
+        time.sleep(1)
+    if not dev:
+        log("keyboard hidraw node not found"); return 1
+    hfd = os.open(dev, os.O_RDWR | os.O_NONBLOCK)
+    try:
+        levels = get_feature(hfd, 0xD5, 5)[1:]
+        if levels != sorted(levels) or levels[0] != 0: raise ValueError(levels)
+    except Exception as e:
+        log("could not read supported levels, using default:", e); levels = DEFAULT_LEVELS
+    def hw_get():
+        return get_feature(hfd, 0xD6, 2)[1]
+    def hw_set(level):
+        os.write(hfd, bytes([0xD5, level]))
+    def to_index(level):
+        return min(range(len(levels)), key=lambda i: abs(levels[i] - level))
+    log(f"hidraw {dev}, levels {levels}, current {hw_get()}")
+
+    ufd = os.open("/dev/uleds", os.O_RDWR)
+    os.write(ufd, struct.pack("64si", LED_NAME, len(levels) - 1))
+    sysfs = "/sys/class/leds/" + LED_NAME.decode() + "/brightness"
+    for _ in range(50):
+        if os.path.exists(sysfs): break
+        time.sleep(0.05)
+
+    def sync_sysfs(idx):
+        # Reflect a firmware-side change in sysfs; uleds echoes it back to us, and
+        # setting the same level again is a no-op for the keyboard.
+        global_state["echo"] = idx
+        with open(sysfs, "w") as f: f.write(str(idx))
+
+    global_state = {"echo": None, "last_write": 0.0}
+    idle = {"dimmed": False, "saved": 0, "active": time.monotonic()}
+
+    def wake():
+        idle["active"] = time.monotonic()
+        if idle["dimmed"]:
+            idle["dimmed"] = False
+            global_state["last_write"] = time.monotonic()
+            hw_set(idle["saved"])
+            log(f"key: back on at level {idle['saved']}, hw now {hw_get()}")
+    sync_sysfs(to_index(hw_get()))
+
+    poller = select.poll()
+    poller.register(ufd, select.POLLIN)
+    poller.register(hfd, select.POLLIN)
+    lid = find_lid()
+    lfd = None
+    if lid:
+        try:
+            lfd = os.open(lid, os.O_RDONLY | os.O_NONBLOCK)
+            poller.register(lfd, select.POLLIN)
+            log(f"lid switch {lid}")
+        except OSError as e:
+            log("lid switch not usable:", e)
+
+    def resend(why):
+        try:
+            cur = idle["saved"] if idle["dimmed"] else hw_get()
+            idle["dimmed"], idle["active"] = False, time.monotonic()
+            if cur:
+                global_state["last_write"] = time.monotonic()
+                hw_set(0); time.sleep(0.3); hw_set(cur)
+                global_state["last_write"] = time.monotonic()
+                log(f"{why}: re-sent level {cur}")
+        except OSError as e:
+            log(f"{why} re-send failed:", e)
+    shown = to_index(hw_get())
+    slept = suspended_ns()
+    last_resync = time.monotonic()
+    while True:
+        left = IDLE_S - (time.monotonic() - idle["active"])
+        evs = poller.poll(2000 if idle["dimmed"] or left > 2 else max(0, int(left * 1000)) + 10)
+        if not idle["dimmed"] and time.monotonic() - idle["active"] >= IDLE_S:
+            try:
+                cur = hw_get()
+                if cur:
+                    idle["saved"], idle["dimmed"] = cur, True
+                    global_state["last_write"] = time.monotonic()
+                    hw_set(0)
+                    log(f"idle {IDLE_S} s: off (was {cur})")
+                else:
+                    idle["active"] = time.monotonic()  # already dark: check again later
+            except OSError as e:
+                log("idle off failed:", e)
+        now_slept = suspended_ns()
+        if now_slept - slept > 1_000_000_000:
+            slept = now_slept
+            time.sleep(1.0)  # let the keyboard settle after resume
+            resend("resume")
+            continue
+        if not evs and not idle["dimmed"] and time.monotonic() - last_resync >= 10:
+            last_resync = time.monotonic()
+            # The physical backlight key is handled inside the keyboard firmware and sends
+            # no report, so resync sysfs with the hardware level every 10 s (one feature GET).
+            try:
+                idx = to_index(hw_get())
+                with open(sysfs) as f: shown = int(f.read())
+                if idx != shown:
+                    log(f"level changed on the keyboard to {levels[idx]}"); sync_sysfs(idx)
+            except OSError as e:
+                log("resync failed:", e)
+        for fd, ev in evs:
+            if ev & (select.POLLERR | select.POLLHUP | select.POLLNVAL):
+                log("device went away; exiting for restart"); return 2
+            if lfd is not None and fd == lfd:
+                opened = False
+                try:
+                    while True:
+                        ev_b = os.read(lfd, 24 * 16)
+                        if not ev_b: break
+                        for i in range(0, len(ev_b) - 23, 24):
+                            typ, code, val = struct.unpack_from("HHi", ev_b, i + 16)
+                            if typ == 5 and code == 0 and val == 0: opened = True
+                except BlockingIOError:
+                    pass
+                if opened:
+                    time.sleep(1.0)
+                    resend("lid open")
+                continue
+            if fd == ufd:
+                idx = struct.unpack("i", os.read(ufd, 4))[0]
+                idx = max(0, min(idx, len(levels) - 1))
+                if global_state["echo"] == idx:
+                    global_state["echo"] = None
+                    if levels[idx] == hw_get():
+                        continue
+                idle["dimmed"], idle["active"] = False, time.monotonic()
+                hw_set(levels[idx]); global_state["last_write"] = time.monotonic()
+                log(f"set level {levels[idx]} (index {idx})")
+            else:
+                try:
+                    rep = os.read(hfd, 64)
+                except BlockingIOError:
+                    continue
+                if not rep:
+                    continue
+                if rep[0] != 0xD5:
+                    wake()  # any key: only the time is used
+                    continue
+                if time.monotonic() - global_state["last_write"] < 0.5:
+                    continue  # our own change being reported back (incl. idle off)
+                idle["dimmed"], idle["active"] = False, time.monotonic()
+                time.sleep(0.15)
+                cur = hw_get()
+                log(f"keyboard backlight event {rep.hex()}, level now {cur}")
+                sync_sysfs(to_index(cur))
+
+if __name__ == "__main__":
+    sys.exit(main())

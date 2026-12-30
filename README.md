@@ -46,7 +46,7 @@ Start there; the pieces below assume that setup.
 | [`sleep-debug/`](sleep-debug/) | suspend diagnostics: last PM phase in a UEFI variable, boot-time report, per-suspend log | independent |
 | [`wake-timer/`](wake-timer/) | wakes the machine every two hours in s2idle, so a sleep of ten hours or more does not reset it (one 19.3 h sleep survived so far) | amurgola's `n1x_wake_timer`, DMI match changed |
 | [`nvme-s2idle/`](nvme-s2idle/) | shuts the SSD down for suspend; without it every sleep on Linux 7.3.6+ draws about 13 W | independent (kernel parameter, and a patch proposed for the Omarchy kernel) |
-| [`keyboard/`](keyboard/) | Caps Lock lag; repeated keys through a key remapper | independent |
+| [`keyboard/`](keyboard/) | Caps Lock lag; repeated keys through a key remapper; backlight (idle off, fix for dark after resume/lid open) | independent |
 | [`wifi-powersave/`](wifi-powersave/) | Wi-Fi power save on battery only | independent |
 | [`display-power/`](display-power/) | Built-in panel at 60 Hz + VRR on battery, 120 Hz on AC | independent |
 | [`chrome-video/`](chrome-video/) | Hardware video decode in Chrome (two flags) | pairs with the battery GPU cap in `thermal/` |

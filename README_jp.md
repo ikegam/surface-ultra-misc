@@ -47,7 +47,7 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`sleep-debug/`](sleep-debug/) | サスペンドの診断:最後の PM 段階を UEFI 変数に残す、起動時のレポート、サスペンドごとのログ | 独立 |
 | [`wake-timer/`](wake-timer/) | s2idle 中に 2 時間ごとに起こし、10 時間以上のスリープでリセットされないようにする(19.3 時間のスリープを 1 回越えた) | amurgola さんの `n1x_wake_timer`、DMI 判定だけ変更 |
 | [`nvme-s2idle/`](nvme-s2idle/) | サスペンドで SSD を止める。止めないと、Linux 7.3.6 以降は毎回スリープ中に約 13 W 使う | 独立(起動時の指定と、Omarchy のカーネルに提案中のパッチ) |
-| [`keyboard/`](keyboard/) | Caps Lock の遅れ、キー再マップでの連打 | 独立 |
+| [`keyboard/`](keyboard/) | Caps Lock の遅れ、キー再マップでの連打、バックライト(放置で消灯、復帰・蓋を開けたあとに消えたままになる問題の対処) | 独立 |
 | [`wifi-powersave/`](wifi-powersave/) | バッテリー時だけ Wi-Fi の省電力 | 独立 |
 | [`display-power/`](display-power/) | 内蔵パネルをバッテリー時は 60 Hz + VRR、AC では 120 Hz に | 独立 |
 | [`chrome-video/`](chrome-video/) | Chrome でハードウェア動画デコード(フラグ 2 つ) | `thermal/` のバッテリー時 GPU 制限と組み合わせて使う |

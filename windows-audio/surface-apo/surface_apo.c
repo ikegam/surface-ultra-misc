@@ -307,7 +307,7 @@ static void clean(LADSPA_Handle h) { free(h); }
 static const LADSPA_PortDescriptor pd[7] = { PI_IN | PI_AUD, PI_IN | PI_AUD, PI_OUT | PI_AUD, PI_OUT | PI_AUD, PI_IN | PI_CTL, PI_IN | PI_CTL, PI_IN | PI_CTL };
 static const char *const pn[7] = { "In L", "In R", "Out L", "Out R", "volume_db", "set", "pre_gain_db" };
 static const LADSPA_PortRangeHint ph[7] = { { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 },
-	{ HINT_BOUNDED | HINT_DEFAULT_0, -144, 30 }, { HINT_BOUNDED | HINT_DEFAULT_MIN, -1, 9 }, { HINT_BOUNDED | HINT_DEFAULT_0, -30, 30 } };
+	{ HINT_BOUNDED | HINT_DEFAULT_0, -144, 30 }, { HINT_BOUNDED | HINT_DEFAULT_MIN, -1, 9 }, { HINT_BOUNDED | HINT_DEFAULT_0, -144, 30 } };
 static const LADSPA_Descriptor desc = {
 	0x5a7f01, "surface_apo", 0, "Surface Laptop Ultra speaker chain (from the Windows tuning)", "local", "local",
 	7, pd, pn, ph, NULL, inst, conn, act, run, NULL, NULL, NULL, clean,

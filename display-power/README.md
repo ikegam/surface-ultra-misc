@@ -46,17 +46,17 @@ the rate in the panel again only after uninstalling.
 
 Note: Chrome survived the switch here, but a modeset has crashed Chromium on this machine before.
 
-## Colour: the panel's wide gamut
+## Colour and HDR: tried, not used
 
-The panel is a 10-bit wide-gamut LGD panel (about Display P3, 1000 nits full screen, 2000 nits peak). Hyprland treats it
-as sRGB by default, so sRGB content comes out oversaturated. Omarchy maps sRGB into the EDID gamut only for Apple
-panels (`default/hypr/wide-gamut.lua`). Do the same for this panel in `~/.config/hypr/monitors.lua`:
+The panel is a 10-bit wide-gamut LGD panel (about Display P3, 1000 nits full screen, 2000 nits peak). Hyprland
+treats it as sRGB. Two things were tried on 2027-01-01 (Hyprland 0.57.2, NVIDIA 620.85.02 with PR #5579):
 
-```lua
-hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1.66667,
-  bitdepth = 10, cm = "edid", supports_wide_color = -1 })
-```
-
-The EDID primaries are the same as Windows' default "Enhanced" profile (`SurfaceEnhanced.icm`). An `icc =` rule with
-that profile left Hyprland 0.57.2 at its sRGB preset here, so it is not used. `supports_wide_color = -1` keeps
-Hyprland from signalling BT.2020 to the panel. `hyprctl monitors` then reports `XBGR2101010` and preset `edid`.
+- **EDID gamut** (`bitdepth = 10, cm = "edid", supports_wide_color = -1`, the same primaries as Windows' default
+  "Enhanced" profile): works (`XBGR2101010`, preset `edid`), but the difference was hard to see and it was judged
+  too contrasty, so this machine stays on plain sRGB. An `icc =` rule with `SurfaceEnhanced.icm` did not take at all.
+- **HDR** (`cm = "hdr"`, SDR white 600 nits): Chrome reports `dynamic-range: high` and HDR photos look right, and
+  the brightness keys do nothing in HDR (the panel follows the signal). **Turning HDR off again breaks the
+  backlight until a reboot**: the panel's backlight mode (DPCD 0x721) goes from `0x82` (luminance control) to
+  `0x04`, the target luminance sticks at 80 nits, and the driver writes `0x04` back on every brightness change,
+  so putting `0x82` back by hand does not last. An s2idle cycle does not fix it either. Do not use HDR on this
+  driver.

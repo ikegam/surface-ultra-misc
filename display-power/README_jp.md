@@ -44,17 +44,16 @@ hl.config({ misc = { vrr = surface_on_ac() and 0 or 1 } })
 
 注意: ここでは切り替えで Chrome は落ちませんでしたが、この機械では以前、画面の再設定で Chromium が落ちたことがあります。
 
-## 色: パネルの広色域
+## 色と HDR: 試したが使わない
 
-パネルは 10 bit の広色域 LGD パネル(Display P3 程度、全面 1000 nit、ピーク 2000 nit)。Hyprland は既定で sRGB として
-扱うので、sRGB の内容が派手に出る。Omarchy が sRGB を EDID の色域に合わせるのは Apple のパネルだけ
-(`default/hypr/wide-gamut.lua`)。このパネルにも `~/.config/hypr/monitors.lua` で同じことをする:
+パネルは 10 bit の広色域 LGD パネル(Display P3 程度、全面 1000 nit、ピーク 2000 nit)。Hyprland は sRGB として扱う。
+2027-01-01 に 2 つ試した(Hyprland 0.57.2、NVIDIA 620.85.02 + PR #5579):
 
-```lua
-hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1.66667,
-  bitdepth = 10, cm = "edid", supports_wide_color = -1 })
-```
-
-EDID の原色は Windows の既定「Enhanced」プロファイル(`SurfaceEnhanced.icm`)と同じ。そのプロファイルを `icc =` で
-指定すると、Hyprland 0.57.2 ではここでは sRGB のままだったので使っていない。`supports_wide_color = -1` は Hyprland が
-パネルに BT.2020 を要求しないようにする。`hyprctl monitors` で `XBGR2101010`、プリセット `edid` になる。
+- **EDID の色域**(`bitdepth = 10, cm = "edid", supports_wide_color = -1`。Windows の既定「Enhanced」と同じ原色):
+  動く(`XBGR2101010`、プリセット `edid`)が、違いが分かりにくく、コントラストがきついと判断したので、この機械は
+  sRGB のまま。`SurfaceEnhanced.icm` を `icc =` で指定する方法は、そもそも効かなかった。
+- **HDR**(`cm = "hdr"`、SDR の白 600 nit):Chrome は `dynamic-range: high` を返し、HDR の写真は正しく見える。
+  HDR 中は明るさキーが効かない(パネルは信号に従う)。**HDR をオフに戻すと、再起動まで明るさが壊れる**:パネルの
+  明るさの方式(DPCD 0x721)が `0x82`(目標の明るさで制御)から `0x04` に変わり、目標の明るさが 80 nit で止まる。
+  ドライバは明るさを変えるたびに `0x04` を書き戻すので、手で `0x82` に戻しても続かない。s2idle の出入りでも
+  直らない。このドライバでは HDR を使わないこと。

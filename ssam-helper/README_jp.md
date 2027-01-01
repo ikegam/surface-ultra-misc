@@ -10,7 +10,7 @@
 - `n1x_ssam_uartclk`:`surface_aggregator` がポートを開く前に、SAM の UART(NVDA0240)に本当のクロック 52 MHz を設定
   します。`mtk8250_set_termios()` が 42.9 MHz を超えると誤る小数分周(32 ビットの桁あふれ)も直します。
 - `n1x_ssam_clients`:MSHW0733 用のプラットフォームハブで、バッテリー、AC、SSAM の温度センサー 11 個(`surface_temp`、
-  hwmon `surface_thermal`、tempN = SAM のインスタンス N)、ファン回転数(`surface_fan`)を登録します。`profile=1` で
+  hwmon `surface_thermal`、tempN = SAM のインスタンス N)、ファン回転数(`surface_fan`)、EC の USB-C UCSI 窓口(SAM HID インスタンス 7、[`usb-c/`](../usb-c/) が使う)を登録します。`profile=1` で
   プラットフォームプロファイルも登録します(実験的。この EC はプロファイル 0 を返します)。
   効果が確認できなかったので、既定では無効です。標準の `surface_platform_profile` と同じ要求(TMP cid 0x03 に 1〜4、
   FAN cid 0x0e に 1〜4)を直接送ると、EC はどの値も受け付けます(status 0)が、TMP の読み返しは 0 のままでした。

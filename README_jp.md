@@ -49,7 +49,9 @@ teo-casares さんによる、この機種で Omarchy を動かす取り組み�
 | [`nvme-s2idle/`](nvme-s2idle/) | サスペンドで SSD を止める。止めないと、Linux 7.3.6 以降は毎回スリープ中に約 13 W 使う | 独立(起動時の指定と、Omarchy のカーネルに提案中のパッチ) |
 | [`keyboard/`](keyboard/) | Caps Lock の遅れ、キー再マップでの連打、バックライト(放置で消灯、復帰・蓋を開けたあとに消えたままになる問題の対処) | 独立 |
 | [`wifi-powersave/`](wifi-powersave/) | バッテリー時だけ Wi-Fi の省電力 | 独立 |
-| [`display-power/`](display-power/) | 内蔵パネルをバッテリー時は 60 Hz + VRR、AC では 120 Hz に | 独立 |
+| [`display-power/`](display-power/) | 内蔵パネルをバッテリー時は 60 Hz + VRR、AC では 120 Hz に。Windows の Surface カラープロファイルと 10 bit 出力 | 独立 |
+| [`usb-c/`](usb-c/) | USB-C ポート、PD、充電器の情報(EC 経由の UCSI) | Force67 さんの NixOS モジュールのドライバ(GPL-2.0)をそのまま使用 |
+| [`touchpad/`](touchpad/) | タッチパッドの振動の強さとクリックの力 | 独立(設定を最初に見つけたのは Force67 さん) |
 | [`chrome-video/`](chrome-video/) | Chrome でハードウェア動画デコード(フラグ 2 つ) | `thermal/` のバッテリー時 GPU 制限と組み合わせて使う |
 | [`power-notes/`](power-notes/) | バッテリーの実測と、電力まわりの残り課題(メモ) | — |
 | [`audio-jack/`](audio-jack/) | ヘッドホンジャックの検出 | 独立(上流の Realtek ドライバ) |

@@ -45,3 +45,24 @@ panel (`~/.local/state/omarchy/monitors/settings`, first field of the `LG Displa
 the rate in the panel again only after uninstalling.
 
 Note: Chrome survived the switch here, but a modeset has crashed Chromium on this machine before.
+
+## Colour: Windows' Surface profiles
+
+The panel is a 10-bit wide-gamut LGD panel (about Display P3, 1000 nits full screen, 2000 nits peak). Hyprland treats it
+as sRGB by default, so sRGB content comes out oversaturated. Windows' default is the "Enhanced" profile. Copy the
+profiles from your Windows install (they are Microsoft's, not in this repository):
+
+```
+sudo mount -o ro /dev/nvme0n1p3 /mnt/win     # your Windows partition
+mkdir -p ~/.local/share/icc
+cp /mnt/win/Windows/System32/spool/drivers/color/Surface*.icm ~/.local/share/icc/
+```
+
+and give the built-in panel's rule in `~/.config/hypr/monitors.lua` the profile and 10-bit output:
+
+```lua
+hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1.66667,
+  bitdepth = 10, icc = os.getenv("HOME") .. "/.local/share/icc/SurfaceEnhanced.icm" })
+```
+
+`SurfaceVivid.icm` is Windows' "Vivid"; `SurfaceHDR.icm` is for HDR. `hyprctl monitors` then reports `XBGR2101010`.

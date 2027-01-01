@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""surface-touchpad-haptics: click feel of the Surface Laptop Ultra touchpad.
+
+The Elan 04F3:3358 haptic touchpad exposes the standard HID haptic
+controls Windows' "Touchpad intensity" and "Click force" settings use:
+  feature report 0x41  Haptic page, Intensity            0-100 (16 bit)
+  feature report 0x40  Digitizer 0xB0 button press threshold 1-3 (110/150/190 g)
+
+  surface-touchpad-haptics                 show the values the firmware reports
+  surface-touchpad-haptics set [-i N] [-f N]
+  surface-touchpad-haptics apply           set the values from /etc/surface-touchpad.conf
+Needs root (hidraw). The touchpad forgets both across a power cycle, so
+`apply` runs at boot and after resume.
+"""
+import argparse, fcntl, glob, os, sys
+
+CONF = "/etc/surface-touchpad.conf"
+HID_ID = "000004F3:00003358"
+
+def _IOC(d, t, nr, size): return (d << 30) | (size << 16) | (ord(t) << 8) | nr
+def HIDIOCSFEATURE(n): return _IOC(3, "H", 0x06, n)
+def HIDIOCGFEATURE(n): return _IOC(3, "H", 0x07, n)
+
+def find():
+    for h in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        try:
+            if HID_ID in open(f"{h}/device/uevent").read():
+                return "/dev/" + os.path.basename(h)
+        except OSError:
+            pass
+    sys.exit("touchpad hidraw not found")
+
+def get(fd, rid, n):
+    buf = bytearray([rid] + [0] * n)
+    try:
+        fcntl.ioctl(fd, HIDIOCGFEATURE(len(buf)), buf, True)
+        return buf
+    except OSError as e:
+        return None
+
+def put(fd, data):
+    buf = bytearray(data)
+    fcntl.ioctl(fd, HIDIOCSFEATURE(len(buf)), buf, True)
+
+def set_intensity(fd, v):
+    v = max(0, min(100, int(v)))
+    put(fd, [0x41, v & 0xFF, v >> 8])
+    return v
+
+def set_force(fd, v):
+    v = max(1, min(3, int(v)))
+    put(fd, [0x40, v, 0])
+    return v
+
+def show(fd):
+    i, f = get(fd, 0x41, 2), get(fd, 0x40, 2)
+    print("intensity:", (i[1] | i[2] << 8) if i else "not readable (the firmware does not report it; setting works)")
+    print("click force:", (f[1] & 3) if f else "unreadable", "(1=light 2=medium 3=firm)")
+
+def conf():
+    c = {}
+    try:
+        for line in open(CONF):
+            line = line.split("#")[0].strip()
+            if "=" in line:
+                k, v = (s.strip() for s in line.split("=", 1))
+                c[k] = v
+    except FileNotFoundError:
+        pass
+    return c
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("cmd", nargs="?", default="show", choices=["show", "set", "apply"])
+    ap.add_argument("-i", "--intensity", type=int, help="0-100")
+    ap.add_argument("-f", "--force", type=int, help="1-3")
+    a = ap.parse_args()
+    fd = os.open(find(), os.O_RDWR)
+    if a.cmd == "apply":
+        c = conf()
+        a.intensity = c.get("intensity"); a.force = c.get("force")
+    if a.cmd in ("set", "apply"):
+        if a.intensity is not None: print("intensity ->", set_intensity(fd, a.intensity))
+        if a.force is not None: print("click force ->", set_force(fd, a.force))
+        return
+    show(fd)
+
+main()

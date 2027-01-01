@@ -10,7 +10,8 @@ the stock modules work with two small helpers, implemented here as new modules t
 - `n1x_ssam_uartclk`: sets the real 52 MHz clock of the SAM UART (NVDA0240) before `surface_aggregator` opens
   it, and corrects the fractional divider that `mtk8250_set_termios()` gets wrong above 42.9 MHz (32-bit overflow).
 - `n1x_ssam_clients`: a platform hub for MSHW0733 that registers battery, AC, the 11 SSAM temperature sensors
-  (`surface_temp`, hwmon `surface_thermal`, tempN = SAM instance N) and fan speed (`surface_fan`).
+  (`surface_temp`, hwmon `surface_thermal`, tempN = SAM instance N) fan speed (`surface_fan`) and the EC's USB-C UCSI mailbox (SAM HID
+  instance 7, used by [`usb-c/`](../usb-c/)).
   `profile=1` also registers the platform profile device (experimental: this EC reads back profile 0).
   It is off by default because it made no measurable difference. Sending the same requests as the stock
   `surface_platform_profile` directly (TMP cid 0x03 values 1–4, FAN cid 0x0e values 1–4), the EC accepted every

@@ -8,9 +8,10 @@
  * the stock SSAM bus, and the stock client drivers (surface_battery,
  * surface_charger, ...) bind to them.
  *
- * Default: battery, AC, the 11 thermal sensors (surface_temp) and fan speed
- * (surface_fan). The EC's HID devices are deliberately left out so they cannot
- * fight the I2C keyboard/touchpad. profile=1 also adds the platform profile
+ * Default: battery, AC, the 11 thermal sensors (surface_temp), fan speed
+ * (surface_fan) and the EC's USB-C UCSI mailbox (SAM HID instance 7, driven by
+ * surface_ucsi from ../usb-c). The EC's keyboard/touchpad HID devices are
+ * deliberately left out so they cannot fight the I2C keyboard/touchpad. profile=1 also adds the platform profile
  * device (experimental: this EC reports profile 0, which the stock driver
  * does not know).
  *
@@ -77,12 +78,23 @@ static const struct software_node n1x_node_fan_speed = {
 };
 
 /* Verified on this EC (2026-11-01): TMP sensor bitmap 0x0fbf, names, fan rpm. */
+/*
+ * USB-C: the EC's UCSI mailbox as a HID device (045E:0C97); surface_hid binds
+ * it and surface_ucsi speaks UCSI over it. Node as in Force67's NixOS module
+ * (github.com/Force67/surface-laptop-ultra, ssam-ucsi-node.patch).
+ */
+static const struct software_node n1x_node_hid_ucsi = {
+	.name = "ssam:01:15:01:07:00",
+	.parent = &n1x_node_root,
+};
+
 static const struct software_node *n1x_node_group_default[] = {
 	&n1x_node_root,
 	&n1x_node_bat_ac,
 	&n1x_node_bat_main,
 	&n1x_node_tmp_sensors,
 	&n1x_node_fan_speed,
+	&n1x_node_hid_ucsi,
 	NULL,
 };
 
@@ -93,6 +105,7 @@ static const struct software_node *n1x_node_group_profile[] = {
 	&n1x_node_tmp_sensors,
 	&n1x_node_fan_speed,
 	&n1x_node_tmp_perf_profile,
+	&n1x_node_hid_ucsi,
 	NULL,
 };
 
@@ -132,7 +145,7 @@ static int n1x_ssam_hub_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, nodes);
 	dev_info(&pdev->dev, "registered SSAM clients (%s)\n",
-		 profile ? "battery, AC, sensors, fan, profile" : "battery, AC, sensors, fan");
+		 profile ? "battery, AC, sensors, fan, USB-C, profile" : "battery, AC, sensors, fan, USB-C");
 	return 0;
 
 err_fwnode:

@@ -48,7 +48,9 @@ Start there; the pieces below assume that setup.
 | [`nvme-s2idle/`](nvme-s2idle/) | shuts the SSD down for suspend; without it every sleep on Linux 7.3.6+ draws about 13 W | independent (kernel parameter, and a patch proposed for the Omarchy kernel) |
 | [`keyboard/`](keyboard/) | Caps Lock lag; repeated keys through a key remapper; backlight (idle off, fix for dark after resume/lid open) | independent |
 | [`wifi-powersave/`](wifi-powersave/) | Wi-Fi power save on battery only | independent |
-| [`display-power/`](display-power/) | Built-in panel at 60 Hz + VRR on battery, 120 Hz on AC | independent |
+| [`display-power/`](display-power/) | Built-in panel at 60 Hz + VRR on battery, 120 Hz on AC; Windows' Surface colour profile and 10-bit output | independent |
+| [`usb-c/`](usb-c/) | USB-C port, PD and charger info (UCSI over the EC) | driver from Force67's NixOS module (GPL-2.0), unchanged |
+| [`touchpad/`](touchpad/) | touchpad haptic intensity and click force | independent (Force67 found the control first) |
 | [`chrome-video/`](chrome-video/) | Hardware video decode in Chrome (two flags) | pairs with the battery GPU cap in `thermal/` |
 | [`power-notes/`](power-notes/) | Battery measurements and open power leads (notes) | — |
 | [`audio-jack/`](audio-jack/) | headphone jack detection | independent (upstream Realtek driver) |

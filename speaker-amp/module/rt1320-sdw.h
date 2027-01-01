@@ -204,6 +204,7 @@ struct rt1320_sdw_priv {
 	const char *dspfw_name;
 	bool cali_done;
 	bool fw_load_done;
+	bool fw_start_failed;	/* DSP FW loaded but did not start; checked at playback */
 	bool rae_update_done;
 	struct work_struct load_dspfw_work;
 	struct delayed_work auto_dspfw_work;

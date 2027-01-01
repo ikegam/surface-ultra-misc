@@ -44,7 +44,9 @@ This directory builds them **from your own Windows install** and changes the dri
   - checks at every playback start that both DSPs run (the registers go to the log as `dsp at playback:`). After a
     long runtime suspend one amp's DSP was sometimes not running, and the stereo image moved to the other side. If
     it is not running, the driver sends a uevent (`RT1320_DSP=lost`), and the udev rule `61-surface-ultra-amp.rules`
-    power-cycles the amps through the sleep hook below (at most once per 10 min).
+    power-cycles the amps through the sleep hook below (at most once per 10 min). An amp whose DSP FW did not
+    start at card bind (`DSP FW did not start, keeping the DSP bypassed`) is checked too: before 2027-01-02 it was
+    skipped, and after one boot the right amp played without its DSP, out of step with the left.
   - sends the same uevent when an amp does not reach PS3 after playback stops (`PDE to PS3 is NOT ready`). Such an
     amp stays in PS0 at every stop from then on, with a running DSP (`0x3fc2bfc4` = 5 or 7 instead of 3), so the
     check at playback start passes; that speaker buzzes or crackles until the amps are power-cycled (seen on both

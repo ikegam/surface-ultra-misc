@@ -2437,6 +2437,7 @@ struct rt1320_dspfwheader {
 		if (!busy) {
 			dev_info(dev, "%s: DSP FW already running\n", __func__);
 			rt1320->fw_load_done = true;
+			rt1320->fw_start_failed = false;
 			goto _exit_;
 		}
 		dev_info(dev, "%s: DSP FW flagged ready but mailbox busy, reloading\n", __func__);
@@ -2703,6 +2704,8 @@ struct rt1320_dspfwheader {
 
 	if (rt1320->dev_id == RT1320_DEV_ID && rt1320_check_fw_ready(rt1320) < 0) {
 		dev_warn(dev, "%s: DSP FW did not start, keeping the DSP bypassed\n", __func__);
+		/* fw_load_done stays false; let the playback-start check ask for a power cycle */
+		rt1320->fw_start_failed = true;
 		rt1320_dsp_dump(rt1320, "after failed start");
 		msleep(200);
 		rt1320_dsp_dump(rt1320, "200 ms later");
@@ -2717,6 +2720,7 @@ struct rt1320_dspfwheader {
 	regmap_write(rt1320->regmap, 0xc5c8, 0x05);
 
 	rt1320->fw_load_done = true;
+	rt1320->fw_start_failed = false;
 
 	pm_runtime_set_autosuspend_delay(dev, 3000);
 	pm_runtime_mark_last_busy(dev);
@@ -4004,11 +4008,13 @@ static int rt1320_sdw_hw_params(struct snd_pcm_substream *substream,
 
 	/*
 	 * A long runtime suspend sometimes leaves one amp's DSP not running (the
-	 * stereo image shifts to the other side). Check it whenever playback
+	 * stereo image shifts to the other side), and at boot the DSP FW sometimes
+	 * does not start at all (fw_start_failed). Check it whenever playback
 	 * starts; if it is gone, tell userspace, which power-cycles the amps
 	 * (udev: 61-surface-ultra-amp.rules).
 	 */
-	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK && rt1320->fw_load_done) {
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK &&
+	    (rt1320->fw_load_done || rt1320->fw_start_failed)) {
 		bool running;
 
 		rt1320_dsp_dump(rt1320, "at playback");

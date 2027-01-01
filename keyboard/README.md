@@ -29,7 +29,9 @@ ctrl:nocaps`, key bindings) instead of keyd.
 - **Idle off**: dark after 30 s without a key press, back on at the next key (~0.3 W).
 - **Re-send after resume and lid open**: after s2idle, and after a lid close without suspend (on AC the lid only
   turns the panel off, see [`lid/`](../lid/)), the firmware keeps its level but leaves the LEDs dark, and the
-  backlight key does not bring them back. The service writes 0 and then the level again, which does.
+  backlight key does not bring them back. The service writes 0 and then the level again, which does. If the
+  level is 0 at that moment (the lock screen turns it off), it does the same at the next level change within
+  10 minutes, which is usually the unlock.
 
 ```
 cd keyboard

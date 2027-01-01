@@ -28,6 +28,10 @@ profile allows more than Windows (80 W, skin 52 C), the `standard` profile uses 
   HOT (secondary skin, or battery RTS5 = temp5 >= 62 C) pins the CPUs to their minimum and the GPU to 1000 MHz;
   "suspend" suspends after three samples; battery >= 64 C or "power off" powers off. The battery limits are
   Windows' and the same in both profiles. Without the SSAM sensors it runs on the power budget alone.
+- **Big cores for the session on AC**: on AC, every task in the user session (`user.slice`, not
+  `background.slice`) gets `uclamp_min` just above the A725 cores' capacity, so the scheduler runs it on the X925
+  cores, the way Windows' power policy favours the foreground. Off on battery. Idea from Force67's `n1x-ppd`,
+  written independently. The per-class EPP values already come from Omarchy's power-profiles-daemon.
 - **Tj safety net**: an extra ACPI thermal zone `\_TZ.NXTJ` (`n1x-thermal.asl`) on the SoC Tj, passive at
   100 C on all 20 CPUs, critical at 105 C. `n1x-thermal-ssdt.service` loads it through `acpi_configfs` at boot.
 

@@ -51,6 +51,12 @@ if q=$(nvidia-smi --query-gpu=driver_version,pstate,power.draw,temperature.gpu -
 else ng "nvidia-smi failed"; fi
 b=/sys/class/backlight/nvidia_0
 [ -r $b/brightness ] && ok "panel backlight $(cat $b/brightness)/$(cat $b/max_brightness)" || ng "no panel backlight device"
+m=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.name=="eDP-1") | "\(.currentFormat) \(.colorManagementPreset)"')
+case "$m" in
+	*2101010*edid*) ok "panel 10-bit, EDID colour ($m)";;
+	"") info "panel colour: Hyprland not reachable";;
+	*) wn "panel colour not set up ($m; see display-power/README.md)";;
+esac
 fl=$(boot_log -k -g "Flip event timeout" | wc -l)
 [ "$fl" = 0 ] && ok "no NVIDIA flip timeouts this boot" || wn "$fl NVIDIA flip timeouts this boot"
 
@@ -74,6 +80,14 @@ if systemctl is-active -q n1x-thermald; then
 	t=$(python3 -c 'import json;d=json.load(open("/run/n1x-thermald/status.json"));print("%s, SoC %.1f W, skin %s C, level %s" % (d["profile"], d["soc_w"], d["skin"], d["level"]))' 2>/dev/null)
 	ok "n1x-thermald: ${t:-running}"
 else ng "n1x-thermald not running"; fi
+
+n=$(ls -d /sys/class/typec/port[0-9] 2>/dev/null | wc -l)
+if mod surface_ucsi; then
+	[ "$n" -gt 0 ] && ok "USB-C info: $n ports (surface_ucsi)" || ng "surface_ucsi loaded but no typec ports"
+	for s in /sys/class/power_supply/ucsi-source-psy-*; do
+		[ "$(cat $s/online 2>/dev/null)" = 1 ] && info "charger $(( $(cat $s/voltage_now)/1000000 )) V / $(( $(cat $s/current_max)/1000 )) mA"
+	done
+else info "USB-C info: surface_ucsi not installed (usb-c/)"; fi
 
 sec "Audio"
 # read the amp controls directly, so this also works when copied to ~/.local/bin

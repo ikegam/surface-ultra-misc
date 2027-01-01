@@ -29,6 +29,7 @@ VID, PID = 0x045E, 0x0CC7
 LED_NAME = b"surface::kbd_backlight"
 DEFAULT_LEVELS = [0, 3, 6, 12]
 IDLE_S = 30
+KICK_S = 600  # s after a dark lid open/resume in which the next level set is re-sent
 
 def IOC(d, t, nr, size): return (d << 30) | (size << 16) | (ord(t) << 8) | nr
 def HIDIOCGFEATURE(n): return IOC(3, 'H', 0x07, n)
@@ -136,6 +137,11 @@ def main():
                 hw_set(0); time.sleep(0.3); hw_set(cur)
                 global_state["last_write"] = time.monotonic()
                 log(f"{why}: re-sent level {cur}")
+            else:
+                # Dark on purpose right now (the lock screen turns it off): kick the
+                # next level that is set instead, the unlock restore.
+                global_state["kick_until"] = time.monotonic() + KICK_S
+                log(f"{why}: level 0, re-sending the next level set")
         except OSError as e:
             log(f"{why} re-send failed:", e)
     shown = to_index(hw_get())
@@ -199,8 +205,12 @@ def main():
                     if levels[idx] == hw_get():
                         continue
                 idle["dimmed"], idle["active"] = False, time.monotonic()
+                kick = levels[idx] and time.monotonic() < global_state.get("kick_until", 0)
+                if kick:
+                    global_state["kick_until"] = 0
+                    hw_set(0); time.sleep(0.3)
                 hw_set(levels[idx]); global_state["last_write"] = time.monotonic()
-                log(f"set level {levels[idx]} (index {idx})")
+                log(f"set level {levels[idx]} (index {idx}){' (re-sent after lid open/resume)' if kick else ''}")
             else:
                 try:
                     rep = os.read(hfd, 64)

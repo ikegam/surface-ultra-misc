@@ -46,23 +46,17 @@ the rate in the panel again only after uninstalling.
 
 Note: Chrome survived the switch here, but a modeset has crashed Chromium on this machine before.
 
-## Colour: Windows' Surface profiles
+## Colour: the panel's wide gamut
 
 The panel is a 10-bit wide-gamut LGD panel (about Display P3, 1000 nits full screen, 2000 nits peak). Hyprland treats it
-as sRGB by default, so sRGB content comes out oversaturated. Windows' default is the "Enhanced" profile. Copy the
-profiles from your Windows install (they are Microsoft's, not in this repository):
-
-```
-sudo mount -o ro /dev/nvme0n1p3 /mnt/win     # your Windows partition
-mkdir -p ~/.local/share/icc
-cp /mnt/win/Windows/System32/spool/drivers/color/Surface*.icm ~/.local/share/icc/
-```
-
-and give the built-in panel's rule in `~/.config/hypr/monitors.lua` the profile and 10-bit output:
+as sRGB by default, so sRGB content comes out oversaturated. Omarchy maps sRGB into the EDID gamut only for Apple
+panels (`default/hypr/wide-gamut.lua`). Do the same for this panel in `~/.config/hypr/monitors.lua`:
 
 ```lua
 hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1.66667,
-  bitdepth = 10, icc = os.getenv("HOME") .. "/.local/share/icc/SurfaceEnhanced.icm" })
+  bitdepth = 10, cm = "edid", supports_wide_color = -1 })
 ```
 
-`SurfaceVivid.icm` is Windows' "Vivid"; `SurfaceHDR.icm` is for HDR. `hyprctl monitors` then reports `XBGR2101010`.
+The EDID primaries are the same as Windows' default "Enhanced" profile (`SurfaceEnhanced.icm`). An `icc =` rule with
+that profile left Hyprland 0.57.2 at its sRGB preset here, so it is not used. `supports_wide_color = -1` keeps
+Hyprland from signalling BT.2020 to the panel. `hyprctl monitors` then reports `XBGR2101010` and preset `edid`.

@@ -44,23 +44,17 @@ hl.config({ misc = { vrr = surface_on_ac() and 0 or 1 } })
 
 注意: ここでは切り替えで Chrome は落ちませんでしたが、この機械では以前、画面の再設定で Chromium が落ちたことがあります。
 
-## 色: Windows の Surface プロファイル
+## 色: パネルの広色域
 
 パネルは 10 bit の広色域 LGD パネル(Display P3 程度、全面 1000 nit、ピーク 2000 nit)。Hyprland は既定で sRGB として
-扱うので、sRGB の内容が派手に出る。Windows の既定は「Enhanced」プロファイル。プロファイルは自分の Windows から
-コピーする(Microsoft のファイルなのでこのリポジトリには入れていない):
-
-```
-sudo mount -o ro /dev/nvme0n1p3 /mnt/win     # 自分の Windows パーティション
-mkdir -p ~/.local/share/icc
-cp /mnt/win/Windows/System32/spool/drivers/color/Surface*.icm ~/.local/share/icc/
-```
-
-`~/.config/hypr/monitors.lua` の内蔵パネルの行にプロファイルと 10 bit を足す:
+扱うので、sRGB の内容が派手に出る。Omarchy が sRGB を EDID の色域に合わせるのは Apple のパネルだけ
+(`default/hypr/wide-gamut.lua`)。このパネルにも `~/.config/hypr/monitors.lua` で同じことをする:
 
 ```lua
 hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = 1.66667,
-  bitdepth = 10, icc = os.getenv("HOME") .. "/.local/share/icc/SurfaceEnhanced.icm" })
+  bitdepth = 10, cm = "edid", supports_wide_color = -1 })
 ```
 
-`SurfaceVivid.icm` が Windows の「Vivid」、`SurfaceHDR.icm` は HDR 用。`hyprctl monitors` で `XBGR2101010` になっていれば 10 bit。
+EDID の原色は Windows の既定「Enhanced」プロファイル(`SurfaceEnhanced.icm`)と同じ。そのプロファイルを `icc =` で
+指定すると、Hyprland 0.57.2 ではここでは sRGB のままだったので使っていない。`supports_wide_color = -1` は Hyprland が
+パネルに BT.2020 を要求しないようにする。`hyprctl monitors` で `XBGR2101010`、プリセット `edid` になる。

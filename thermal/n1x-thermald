@@ -28,6 +28,7 @@ The battery limits (HOT 62 C, CRT 64 C) are the same in both: they protect the c
 System python3 and the standard library only: it runs as root at boot, where uv is not
 available.
 """
+import ctypes
 import glob
 import json
 import os
@@ -58,6 +59,8 @@ SUSPEND_HOLD = 3                         # consecutive samples at the suspend th
 
 GPU_MAX = 2400                  # MHz, always: no decode loss, -15 W
 GPU_HOT = 1000                  # MHz while HOT
+PREFER_BIG_AC = True            # on AC, user-session tasks prefer the X925 cores (Windows' policy)
+PREFER_SCAN = 5                 # every Nth loop: new tasks inherit it, the scan catches the rest
 GPU_DC_MAX = 600                # MHz on battery: video decode needs no more, -4 W while it runs
 # (CPU cap as a fraction of max frequency, GPU max MHz), least to most throttled
 LADDER = [(1.0, GPU_MAX), (0.8, GPU_MAX), (0.6, GPU_MAX), (0.4, GPU_MAX),
@@ -230,6 +233,57 @@ class Pi:
         return max(KP * err, 0.0) + self.integral
 
 
+class PreferBig:
+    """Windows' "prefer performant processors" for the user session, as a per-task
+    utilization floor (uclamp_min) just above the A725 cores' capacity: the scheduler
+    then places the task on an X925 core; the firmware (CPPC autonomous mode) still
+    picks the clock. Only tasks under user.slice outside background.slice. Idea from
+    Force67's n1x-ppd (github.com/Force67/surface-laptop-ultra); written independently."""
+    NR_SCHED_SETATTR = 274          # aarch64
+    FLAGS = 0x08 | 0x10 | 0x20      # KEEP_POLICY | KEEP_PARAMS | UTIL_CLAMP_MIN
+
+    class Attr(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_uint32), ("policy", ctypes.c_uint32), ("flags", ctypes.c_uint64),
+                    ("nice", ctypes.c_int32), ("prio", ctypes.c_uint32), ("runtime", ctypes.c_uint64),
+                    ("deadline", ctypes.c_uint64), ("period", ctypes.c_uint64),
+                    ("util_min", ctypes.c_uint32), ("util_max", ctypes.c_uint32)]
+
+    def __init__(self):
+        self.libc = ctypes.CDLL(None, use_errno=True)
+        caps = []
+        for c in glob.glob("/sys/devices/system/cpu/cpu[0-9]*"):
+            v = read(f"{c}/cpu_capacity")
+            if v:
+                caps.append(int(v))
+        small = min(caps) if caps else 0
+        self.floor = min(1024, small + 1) if caps and small < max(caps) else 0
+        self.on = None
+
+    def _set(self, tid, val):
+        a = self.Attr(size=ctypes.sizeof(self.Attr), flags=self.FLAGS, util_min=val, util_max=1024)
+        self.libc.syscall(self.NR_SCHED_SETATTR, tid, ctypes.byref(a), 0)
+
+    def _tasks(self):
+        for f in glob.glob("/sys/fs/cgroup/user.slice/**/cgroup.threads", recursive=True):
+            if "background.slice" in f:
+                continue
+            try:
+                with open(f) as fh:
+                    for line in fh:
+                        yield int(line)
+            except (OSError, ValueError):
+                continue
+
+    def apply(self, on):
+        if not self.floor:
+            return
+        val = self.floor if on else 0
+        if on or self.on:
+            for tid in self._tasks():
+                self._set(tid, val)
+        self.on = on
+
+
 def fmt(t):
     return "  -  " if t is None else f"{t:4.1f}"
 
@@ -243,9 +297,11 @@ def main():
     skin, sec = Pi(span), Pi(span)
     level, last_step, hot, suspend_count = 0, 0.0, False, 0
     profile = None
+    prefer, loops = PreferBig(), 0
 
     def stop(*_):
         if not dry:
+            prefer.apply(False)
             cpus.restore()
             gpu.restore()
         print("stopped, CPU and GPU limits restored", flush=True)
@@ -323,6 +379,10 @@ def main():
         if not dry:
             cpus.set_cap(cpu_cap)
             gpu.set_max(gpu_max)
+            want = PREFER_BIG_AC and ac
+            if want != prefer.on or (want and loops % PREFER_SCAN == 0):
+                prefer.apply(want)
+            loops += 1
             try:
                 with open(STATUS + ".tmp", "w") as f:
                     json.dump(dict(profile=name, ac=ac, soc_w=power, budget_w=budget, skin=t_skin,
